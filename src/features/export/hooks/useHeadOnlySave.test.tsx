@@ -13,6 +13,8 @@ import type { BodySelection } from "@/features/body-selection/contract";
 import { poseQueryKeys } from "@/features/pose-viewer/queryKeys";
 import { env } from "@/shared/lib/env";
 import { SKIN_CHOICES, type SkinId } from "@/features/pose-viewer/skin/skinChoices";
+import { bvhFixture } from "@/test/humanReferenceFixture";
+import { BVHLoader } from "three/addons/loaders/BVHLoader.js";
 const mock = vi.hoisted(() => ({
   bytes: vi.fn(),
   body: vi.fn(),
@@ -98,6 +100,7 @@ beforeEach(() => {
     characterByPerson: {},
     skinByPerson: {},
     outlineByPerson: {},
+    outlineEditingByPerson: {},
   });
   useInstallationStore.setState({
     credentials: { installationId: "owner", deviceToken: "fixture", consentVersion: "2026-08-02" },
@@ -343,6 +346,54 @@ it.each(SKIN_CHOICES)(
       expect(mock.body).not.toHaveBeenCalled();
       expect(mock.hand).not.toHaveBeenCalled();
       hook.unmount();
+    } finally {
+      Object.defineProperty(env, "interactivePreview", { value: previous, configurable: true });
+    }
+  },
+);
+
+it.each(["default format", "additional download"])(
+  "saves the selected BVH with interactive FBX available (%s)",
+  async (mode) => {
+    const previous = env.interactivePreview;
+    Object.defineProperty(env, "interactivePreview", { value: true, configurable: true });
+    try {
+      mock.skin = "flesh";
+      const bvh = bvhFixture(35);
+      const bytes = new TextEncoder().encode(bvh);
+      mock.bytes.mockResolvedValue(bytes);
+      const additional = mode === "additional download";
+      if (!additional) {
+        useExportStore.setState({ format: "bvh" });
+        usePoseSelectionStore.setState({ outlineByPerson: { 0: 1 } });
+      }
+      mock.save.mockImplementation(async ({ files }) =>
+        files.map(({ fileName }: { fileName: string }) => ({ path: `/fixture/${fileName}` })),
+      );
+      const hook = mount(["head"], true, false, false, body, "flesh");
+      try {
+        if (additional) {
+          await waitFor(() => expect(hook.result.current.status).toBe("saved"));
+          await act(() => hook.result.current.saveAlsoAs("bvh"));
+          expect(hook.result.current.savedPaths.some((path) => path.endsWith(".fbx"))).toBe(true);
+        }
+        await waitFor(() => expect(hook.result.current.status).toBe("saved"));
+        expect(mock.bytes).toHaveBeenCalledTimes(1);
+        expect(mock.bytes).toHaveBeenCalledWith(`${url(0)}&format=bvh`, {
+          auth: false,
+          signal: expect.any(AbortSignal),
+        });
+        expect(mock.interactiveDownload).toHaveBeenCalledTimes(additional ? 1 : 0);
+        const [file] = mock.save.mock.lastCall?.[0].files ?? [];
+        expect(file.fileName).toMatch(/\.bvh$/);
+        expect(file.content).toEqual(bytes);
+        const parsed = new BVHLoader().parse(new TextDecoder().decode(file.content));
+        expect(
+          parsed.clip.tracks.find((track) => track.name === "upperarm.L.quaternion")?.values[2],
+        ).toBeCloseTo(Math.sin((35 * Math.PI) / 360));
+      } finally {
+        hook.unmount();
+      }
     } finally {
       Object.defineProperty(env, "interactivePreview", { value: previous, configurable: true });
     }
