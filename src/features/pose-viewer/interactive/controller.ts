@@ -411,7 +411,10 @@ export class InteractiveController {
         if (inactive || op.previewState === "error") return;
         if (op.previewState === "authoritative" && op.stateHash && !requestedModel) {
           const retained =
-            this.value.model && this.value.modelBinding === desired.baseBinding && this.modelProof;
+            !op.skinPreview?.croppedScope &&
+            this.value.model &&
+            this.value.modelBinding === desired.baseBinding &&
+            this.modelProof;
           // Keep the existing surface while the new file is prepared. Only a fresh
           // receipt proving identical geometry permits skipping another large packet.
           if (retained && !op.exportReceipt) {

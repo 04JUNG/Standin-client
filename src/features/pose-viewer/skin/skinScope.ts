@@ -2,14 +2,10 @@ import { z } from "zod";
 import { ApiError } from "@/shared/api/errors";
 import { bodyScopeSchema, type BodyScope } from "../api/outputScope";
 
-/**
- * Mirrors BFF `skinSupportsScope`. Approved skins cover only uncropped full meshes; the Converter
- * crops every other output scope, so the BFF refuses them as SKIN_UNSUPPORTED.
- */
 export function skinSupportsScope(scope: BodyScope) {
-  return scope === "full";
+  return scope === "full" || scope === "half" || scope === "bust";
 }
-export const SKIN_SCOPE_NOTE = "전신 포즈에서만 스킨을 쓸 수 있어요.";
+export const SKIN_SCOPE_NOTE = "전신·반신·흉상 포즈에서 스킨을 쓸 수 있어요.";
 
 /** Optional head sibling of `skinExport` (BFF 2026-11-13). Older servers omit it. */
 export const skinUnavailableSchema = z
@@ -24,7 +20,11 @@ export type SkinUnavailable = z.infer<typeof skinUnavailableSchema>;
 const PERMANENT = new Set(["SKIN_UNSUPPORTED", "SKIN_UV_INCOMPATIBLE"]);
 /** Head said no to the chosen skin. Only a named transient reason stays retryable (503). */
 export function skinUnavailableError(reason?: SkinUnavailable, listed = false) {
-  if (reason?.outputScope && !skinSupportsScope(reason.outputScope))
+  if (
+    reason?.outputScope &&
+    reason.outputScope !== "full" &&
+    (reason.code === "SKIN_UNSUPPORTED" || !skinSupportsScope(reason.outputScope))
+  )
     return skinScopeError(reason.outputScope);
   if (reason && PERMANENT.has(reason.code)) return new ApiError(422, reason.code, "");
   // Available, but the chosen id is not offered for this selection.
@@ -40,7 +40,7 @@ export function skinFailureScope(error: unknown): BodyScope | undefined {
   const scope = bodyScopeSchema.safeParse(
     (error.details as { outputScope?: unknown } | undefined)?.outputScope,
   ).data;
-  return scope && !skinSupportsScope(scope) ? scope : undefined;
+  return scope && scope !== "full" ? scope : undefined;
 }
 export function isSkinFailure(error: unknown) {
   return error instanceof ApiError && error.code.startsWith("SKIN_");

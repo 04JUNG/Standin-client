@@ -458,17 +458,17 @@ it.each([
   { name: "an older server's SKIN_DISABLED", failure: new ApiError(503, "SKIN_DISABLED", "") },
   {
     name: "the server's scope reason",
-    failure: new ApiError(422, "SKIN_UNSUPPORTED", "", undefined, { outputScope: "half" }),
+    failure: new ApiError(422, "SKIN_UNSUPPORTED", "", undefined, { outputScope: "head" }),
   },
 ])("explains a cropped scope and offers only the default skin after $name", ({ failure }) =>
   withInteractive(() => {
     m.skin = "flesh";
-    m.scope = "half";
+    m.scope = "head";
     m.snapshot = { error: true, failure, exportState: "failed" };
     const { result, unmount } = mount();
     const recovery = result.current.previewFailure;
     expect(recovery.message).toBe(
-      "전신 포즈에서만 스킨을 쓸 수 있어요. 이 포즈는 반신 범위예요. 기본 스킨으로 바꾸면 저장할 수 있어요.",
+      "두상 범위에서 선택한 스킨을 쓸 수 없어요. 기본 스킨으로 바꾸면 저장할 수 있어요.",
     );
     expect(recovery.retryUseless).toBe(true);
     expect(result.current.items[0].interactivePreview?.notice).toBe(recovery.message);
