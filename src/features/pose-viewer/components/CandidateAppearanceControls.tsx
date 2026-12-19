@@ -14,7 +14,7 @@ export function CandidateAppearanceControls({
   compact = false,
 }: {
   personIndex: number;
-  /** The person's resolved output scope; the server refuses skins on cropped scopes. */
+  /** The person's resolved output scope; head and shoulder-only are unsupported. */
   scope?: BodyScope;
   compact?: boolean;
 }) {
