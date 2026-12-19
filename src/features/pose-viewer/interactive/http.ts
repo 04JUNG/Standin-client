@@ -142,7 +142,7 @@ export function checkOperation(raw: unknown, target: Target): Operation {
   if (
     receipt?.skinProof &&
     receipt.outline &&
-    (receipt.outline.proof.output_scope !== "full" ||
+    (receipt.outline.proof.output_scope !== receipt.skinProof.proof.output_scope ||
       receipt.outline.proof.character_id !== receipt.skinProof.compatibility.characterId ||
       receipt.outline.proof.character_sha256 !== receipt.skinProof.compatibility.characterSha256)
   )
@@ -150,7 +150,8 @@ export function checkOperation(raw: unknown, target: Target): Operation {
   if (
     receipt?.skinProof &&
     op.skinPreview &&
-    (receipt.skinProof.assetManifestSha256 !== op.skinPreview.assetManifestSha256 ||
+    ((op.skinPreview.croppedScope ?? "full") !== receipt.skinProof.proof.output_scope ||
+      receipt.skinProof.assetManifestSha256 !== op.skinPreview.assetManifestSha256 ||
       receipt.skinProof.assetVersion !== op.skinPreview.assetVersion ||
       receipt.skinProof.uvSha256 !== op.skinPreview.uv.sha256 ||
       Object.entries(receipt.skinProof.compatibility).some(
