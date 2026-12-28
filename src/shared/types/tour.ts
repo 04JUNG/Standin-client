@@ -10,6 +10,12 @@ export const TOUR_ANCHOR_IDS = [
   "shell.sidebar",
   "home.dropzone",
   "home.capture",
+  "home.search",
+  "search.form",
+  "jobs.switcher",
+  "jobs.body",
+  "review.hands",
+  "review.content",
   "preview.analyze",
   "jobs.pending",
   "jobs.error",
@@ -18,26 +24,19 @@ export const TOUR_ANCHOR_IDS = [
   "review.confirm",
   "save.error",
   "save.files",
-  "save.newScene",
 ] as const;
 
 export type TourAnchorId = (typeof TOUR_ANCHOR_IDS)[number];
 
-export const TOUR_STEP_IDS = [
-  "welcome",
-  "sidebar",
-  "upload",
-  "capture",
-  "input",
-  "analyze",
-  "waiting",
-  "failed",
-  "choose",
-  "confirm",
-  "review",
-  "savefailed",
-  "saved",
-  "finish",
-] as const;
-
-export type TourStepId = (typeof TOUR_STEP_IDS)[number];
+export type TourStepId =
+  | "welcome"
+  | "analyze"
+  | "search"
+  | "waiting"
+  | "failed"
+  | "choose"
+  | "confirm"
+  | "review"
+  | "saving"
+  | "savefailed"
+  | "saved";

@@ -41,7 +41,7 @@ export function PersonIndexRow({
       className={cn(
         "-mx-2 flex items-center gap-3 rounded-lg px-2",
         !first && "border-t border-surface-2",
-        active && "bg-brand-sky/15",
+        active && "bg-surface-2",
       )}
     >
       <div className="w-[128px] shrink-0">
@@ -52,7 +52,7 @@ export function PersonIndexRow({
         ) : (
           <ExportSwitch
             personIndex={person.index}
-            label={`인물 ${person.index + 1} 선택`}
+            label={`인물 ${person.index + 1} 저장 포함`}
             included={included}
             onChange={onIncluded}
           />
@@ -85,7 +85,7 @@ export function PersonIndexRow({
               ? (person.posePresentation && presentationNotice(person.posePresentation)) ||
                 "이 인물에 맞는 포즈 후보를 찾지 못했습니다"
               : !included
-                ? "인물 선택 꺼짐"
+                ? "저장 제외"
                 : selectedTitle
                   ? `고름: ${selectedTitle}`
                   : "포즈를 아직 안 골랐어요"}

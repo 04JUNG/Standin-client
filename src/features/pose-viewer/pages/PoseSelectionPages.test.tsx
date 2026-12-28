@@ -226,6 +226,14 @@ it.each([
     }
     if (mode === "app" && personCount === 3) {
       const index = within(screen.getByRole("navigation", { name: "인물 목록" }));
+      const switcher = screen.getByRole("group", { name: "인물 전환" });
+      fireEvent.wheel(switcher, { deltaY: 110, ctrlKey: true });
+      expect(screen.getByRole("region", { name: "인물 1 후보" })).toBeVisible();
+      fireEvent.wheel(switcher, { deltaY: 110 });
+      expect(screen.getByRole("region", { name: "인물 2 후보" })).toBeVisible();
+      expect(usePoseSelectionStore.getState().selectedByPerson).toEqual({ 0: "pick-4" });
+      fireEvent.wheel(switcher, { deltaY: -110 });
+      expect(screen.getByRole("region", { name: "인물 1 후보" })).toBeVisible();
       // Active and reference-only people remain in the complete ordered index.
       expect(
         index
@@ -249,12 +257,13 @@ it.each([
       fireEvent.click(screen.getByRole("button", { name: "체형 더보기" }));
       expect(await screen.findByRole("region", { name: "인물 2 체형 선택" })).toBeVisible();
       expect(index.getAllByRole("button", { name: /인물 \d+ 펼치기/ })).toHaveLength(3);
-      fireEvent.click(index.getByRole("switch", { name: "인물 2 선택" }));
+      fireEvent.click(index.getByRole("switch", { name: "인물 2 저장 포함" }));
       expect(index.getByRole("button", { name: "인물 2 펼치기" })).toHaveAttribute(
         "aria-pressed",
         "true",
       );
-      fireEvent.click(index.getByRole("switch", { name: "인물 2 선택" }));
+      fireEvent.click(screen.getByRole("button", { name: "저장에 다시 포함" }));
+      expect(index.getByRole("switch", { name: "인물 2 저장 포함" })).toBeChecked();
       fireEvent.click(screen.getByRole("button", { name: "포즈" }));
       fireEvent.click(screen.getByAltText("포즈 2"));
       expect(usePoseSelectionStore.getState().selectedByPerson).toEqual({
@@ -446,8 +455,8 @@ it.each([
       if (mode === "bar") {
         expect(screen.queryByRole("button", { name: /이전 인물|다음 인물/ })).toBeNull();
         const secondPerson = within(screen.getByRole("region", { name: "인물 2" }));
-        expect(firstPerson.getByRole("switch", { name: "인물 1 선택" })).toBeChecked();
-        const secondSwitch = secondPerson.getByRole("switch", { name: "인물 2 선택" });
+        expect(firstPerson.getByRole("switch", { name: "인물 1 저장 포함" })).toBeChecked();
+        const secondSwitch = secondPerson.getByRole("switch", { name: "인물 2 저장 포함" });
         fireEvent.click(secondSwitch);
         expect(screen.getByRole("button", { name: /이 포즈 사용/ })).toBeEnabled();
         expect(secondPerson.getByRole("button", { name: /1번 .* 이미지로 선택/ })).toBeDisabled();

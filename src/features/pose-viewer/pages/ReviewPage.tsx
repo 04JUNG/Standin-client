@@ -1,7 +1,7 @@
 import { SelectedRefineStatus } from "@/features/pose-viewer/components/SelectedRefineStatus";
 import { PoseSearchPending } from "@/features/pose-viewer/components/PoseSearchPending";
 import { journeyExit } from "@/features/analytics/featureJourney";
-import { GeneratedFbxNotice } from "@/features/pose-viewer/components/GeneratedFbxNotice";
+import { ReviewFormat } from "@/features/export/components/ReviewFormat";
 import { HandChips } from "@/features/hand-selection/HandChips";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { Save } from "lucide-react";
@@ -39,6 +39,7 @@ export function ReviewPage() {
     requestDownload,
     previewError,
     previewFailure,
+    formatOptions,
     requiresFbx,
     previewNotice,
     retryPreview,
@@ -51,7 +52,13 @@ export function ReviewPage() {
 
   return (
     <AppShell title="저장할 포즈 확인">
-      <div className="mx-auto flex h-full w-full max-w-[760px] flex-col gap-4">
+      <div
+        {...tourAnchor("review.content")}
+        className="mx-auto flex min-h-full w-full max-w-[760px] flex-col gap-4"
+      >
+        {formatOptions && !isRefining && (
+          <ReviewFormat jobId={jobId} options={formatOptions} disabled={hands?.pending} />
+        )}
         {isRefining &&
         (!items.some((item) => item.interactivePreview) ||
           selectedRefineProgress?.some((p) => p.status === "refining")) ? (
@@ -84,7 +91,7 @@ export function ReviewPage() {
         ) : (
           <div className="flex flex-col gap-3 rounded-xl border border-border bg-surface-0 p-4">
             <ul
-              className={`grid gap-3 ${items.length === 1 ? "mx-auto w-full max-w-[clamp(140px,calc(100dvh_-_480px),480px)] grid-cols-1" : "grid-cols-2"}`}
+              className={`grid gap-3 ${items.length === 1 ? "mx-auto w-full max-w-[clamp(140px,calc(100dvh_-_480px),480px)] grid-cols-1" : items.length === 2 ? "grid-cols-2" : "grid-cols-3"}`}
             >
               {items.map((item) => (
                 <li
@@ -117,10 +124,7 @@ export function ReviewPage() {
                       {item.candidate.title}
                     </span>
                     {item.previewReference && (
-                      <p className="px-2 text-[10px] text-text-secondary">
-                        포즈만 확인하는 모습이에요. BVH에는 체형
-                        {item.includesHands ? "·손 모양" : ""} 없이 전체 동작이 저장돼요.
-                      </p>
+                      <p className="text-xs text-text-secondary">동작 미리보기 · 체형 미포함</p>
                     )}
                     {/* 조정 여부는 그림만 봐서는 알 수 없다. 러프에 맞춰 손댄 결과라는 것을
                         알아야 "후보와 조금 다른데"가 오류로 읽히지 않는다. */}
@@ -140,16 +144,18 @@ export function ReviewPage() {
           </div>
         )}
 
-        {!previewLoading && !previewError && !requiresFbx && previewNotice && (
-          <p className="text-[12px] text-text-secondary">{previewNotice}</p>
-        )}
+        {!previewLoading &&
+          !previewError &&
+          !requiresFbx &&
+          formatOptions?.format !== "bvh" &&
+          previewNotice && <p className="text-[12px] text-text-secondary">{previewNotice}</p>}
         {preparationLoading && !isRefining && (
           <p role="status" className="text-[12px] text-text-secondary">
             {preparationNotice}
           </p>
         )}
         <SelectedRefineStatus progress={selectedRefineProgress} />
-        {requiresFbx && <GeneratedFbxNotice />}
+
         {(preparationError || previewError) && (
           <div role="alert" className="text-[12px] text-brand-coral">
             {preparationError
@@ -176,7 +182,7 @@ export function ReviewPage() {
             )}
           </div>
         )}
-        <div className="mt-auto flex items-center justify-between gap-4 border-t border-border pt-4">
+        <div className="sticky -bottom-6 z-10 mt-auto flex items-center justify-between gap-4 border-t border-border bg-surface-1 py-3">
           <Button
             variant="ghost"
             onClick={() => {
@@ -195,6 +201,7 @@ export function ReviewPage() {
             }}
           >
             <Save className="h-4 w-4" aria-hidden />
+            {formatOptions && !requiresFbx && `${formatOptions.format.toUpperCase()} · `}
             {downloadLabel} ({items.length})
           </Button>
         </div>

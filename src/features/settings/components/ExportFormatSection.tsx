@@ -1,3 +1,4 @@
+import { formatGuide } from "@/features/export/lib/formatGuide";
 import { Info } from "lucide-react";
 import { useExportStore, type ExportFormat } from "@/features/export/store/exportStore";
 
@@ -11,18 +12,7 @@ import { useExportStore, type ExportFormat } from "@/features/export/store/expor
  * FBX 실제 제공 여부는 서버가 정한다(`capabilities.fbxExport`). 여기서 FBX를 골라 두어도
  * 서버가 못 주는 배포에서는 BVH로 저장되고, 저장 화면이 그 사실을 알린다.
  */
-const OPTIONS: Array<{ value: ExportFormat; label: string; hint: string }> = [
-  {
-    value: "fbx",
-    label: "FBX",
-    hint: "고른 체형과 손 모양을 담은 3D 파일이에요. 클립스튜디오에서 열 수 있어요.",
-  },
-  {
-    value: "bvh",
-    label: "BVH",
-    hint: "체형과 손 모양 없이 전체 동작만 저장해요. 클립스튜디오 3.1.0 이상에서 열 수 있어요.",
-  },
-];
+const OPTIONS: ExportFormat[] = ["fbx", "bvh"];
 
 export function ExportFormatSection() {
   const format = useExportStore((s) => s.format);
@@ -33,7 +23,7 @@ export function ExportFormatSection() {
       <div>
         <h2 className="text-[15px] font-bold text-text-primary">기본 저장 포맷</h2>
         <p className="mt-0.5 text-[12px] text-text-secondary">
-          포즈를 어떤 파일로 저장할지 정합니다. 저장할 때마다 묻지 않습니다.
+          새 작업에 쓸 형식이에요. 다운로드 전에는 이번 작업의 형식만 바꿀 수 있어요.
         </p>
       </div>
 
@@ -42,11 +32,12 @@ export function ExportFormatSection() {
         aria-label="기본 저장 포맷"
         className="flex flex-col gap-2 rounded-xl border border-border bg-surface-0 p-4"
       >
-        {OPTIONS.map((option) => {
-          const selected = format === option.value;
+        {OPTIONS.map((value) => {
+          const option = formatGuide[value];
+          const selected = format === value;
           return (
             <label
-              key={option.value}
+              key={value}
               className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors hover:bg-surface-1 focus-within:ring-2 focus-within:ring-brand-sky ${
                 selected ? "border-brand-sky bg-brand-sky/5" : "border-border"
               }`}
@@ -54,16 +45,18 @@ export function ExportFormatSection() {
               <input
                 type="radio"
                 name="export-format"
-                value={option.value}
+                value={value}
                 checked={selected}
-                onChange={() => setFormat(option.value)}
+                onChange={() => setFormat(value)}
                 className="mt-0.5 h-4 w-4 shrink-0 accent-brand-sky"
               />
               <span className="min-w-0">
                 <span className="block text-[14px] font-medium text-text-primary">
-                  {option.label}
+                  {value.toUpperCase()} · {option.label}
                 </span>
-                <span className="mt-0.5 block text-[12px] text-text-secondary">{option.hint}</span>
+                <span className="mt-0.5 block text-[12px] text-text-secondary">
+                  {option.description} {option.usage}
+                </span>
               </span>
             </label>
           );

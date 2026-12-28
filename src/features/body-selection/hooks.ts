@@ -169,8 +169,15 @@ export function useBodyControls(
     },
     onSuccess: (value) => {
       replayObservation("body_selection", { personIndex: person.index, selection: value }, job);
-      if (useInstallationStore.getState().credentials?.installationId === owner)
+      if (useInstallationStore.getState().credentials?.installationId === owner) {
         qc.setQueryData(bodyKeys.selection(owner, job, person.index), value);
+        // 직접 고른 체형이 새 작업의 시작 체형에도 반영된다.
+        void qc.invalidateQueries({
+          queryKey: bodyKeys.preferences(owner),
+          exact: true,
+          refetchType: "none",
+        });
+      }
     },
     onError: async () => {
       await qc.invalidateQueries({ queryKey: bodyKeys.selection(owner, job, person.index) });

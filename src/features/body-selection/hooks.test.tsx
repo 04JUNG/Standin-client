@@ -212,7 +212,12 @@ describe("server body groups", () => {
       0,
     );
     expect(qc.getQueryData(["analysis", "result", "local"])).toEqual({ jobId: "immutable" });
-    expect(invalidate).not.toHaveBeenCalled();
+    expect(invalidate).toHaveBeenCalledTimes(1);
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: bodyKeys.preferences("owner"),
+      exact: true,
+      refetchType: "none",
+    });
   });
   it("legacy results never invoke body APIs", () => {
     const { wrapper } = setup();

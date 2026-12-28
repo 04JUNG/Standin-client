@@ -1,3 +1,5 @@
+import { tourAnchor } from "@/shared/lib/tourAnchor";
+import { useRevealSelection } from "@/shared/hooks/useRevealSelection";
 import {
   featureAction,
   useFeatureView,
@@ -90,6 +92,7 @@ export function BodyChip({
   entry,
   className,
   onViewChange,
+  editing = false,
 }: {
   job: string;
   person: Pick<PersonResult, "index">;
@@ -97,6 +100,7 @@ export function BodyChip({
   className?: string;
   /** Capture the floating viewport before its panel changes height. */
   onViewChange?(expanded: boolean): void;
+  editing?: boolean;
 }) {
   const { open, setOpen } = useBodyPanel(job, person.index);
   useFeatureView("body_selection", !!entry?.selection, "exposure", job, String(person.index));
@@ -135,6 +139,7 @@ export function BodyChip({
             key={label}
             type="button"
             {...(value ? { "data-body-toggle": "" } : { "data-pose-view": "" })}
+            disabled={editing && !value}
             aria-pressed={open === value}
             aria-controls={value ? "body-panel-" + person.index : undefined}
             onClick={() => {
@@ -289,6 +294,7 @@ export function BodyExpand({
   rough,
   variant,
   hideLivePreview = false,
+  onEditing,
 }: {
   job: string;
   person: Pick<PersonResult, "index">;
@@ -296,6 +302,7 @@ export function BodyExpand({
   rough?: { url?: string; box?: PersonBox | null };
   variant: "bar" | "app";
   hideLivePreview?: boolean;
+  onEditing?(editing: boolean): void;
 }) {
   const selection = entry?.selection;
   useFeatureView("body_selection", !!selection, "open", job, String(person.index));
@@ -321,6 +328,12 @@ export function BodyExpand({
   const saved = spec ? { ...defaults(spec), ...(selection?.shape?.controls ?? {}) } : {};
   const [draft, setDraft] = useState<Record<string, number> | null>(null);
   const values = draft ?? saved;
+  // 인물 전환으로 지연 저장 타이머가 사라지지 않도록 부모에게 편집 상태를 알린다.
+  const editing = !!draft || mutation.isPending;
+  useEffect(() => {
+    onEditing?.(editing);
+    return () => onEditing?.(false);
+  }, [editing, onEditing]);
   const latest = useRef<Record<string, number> | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>();
   const pendingRef = useRef(false);
@@ -391,6 +404,9 @@ export function BodyExpand({
       !!base?.shape && bodyKind(base) === kind && pickerIncludes(preferences, "card", card.cardId)
     );
   });
+  const strip = useRevealSelection(
+    [kind, currentId, currentCard?.cardId, visibleCards.length, visible.length].join(":"),
+  );
   function applyCard(card: BodyCard) {
     const base = baseOf(card);
     if (busy || !base?.selectable || !base.shape || card === currentCard) return;
@@ -441,6 +457,7 @@ export function BodyExpand({
 
   return (
     <section
+      {...tourAnchor("jobs.body")}
       id={"body-panel-" + person.index}
       aria-label={`인물 ${person.index + 1} 체형 선택`}
       className="flex min-h-0 w-full min-w-0 flex-col gap-2"
@@ -512,7 +529,16 @@ export function BodyExpand({
             )}
           >
             <span className="text-[11px] font-semibold text-text-secondary">
-              내 체형 · 프리셋 — 누르면 그 체형으로 바뀌어요
+              {hideLivePreview && currentId ? (
+                <>
+                  적용 중인 체형{" "}
+                  <strong className="text-text-primary">
+                    {currentCard?.name ?? name(currentId)}
+                  </strong>
+                </>
+              ) : (
+                "내 체형 · 프리셋"
+              )}
               {variant === "bar" && visibleCards.length === 0 && (
                 <span className="font-normal">
                   {" "}
@@ -522,6 +548,7 @@ export function BodyExpand({
             </span>
             <div
               role="radiogroup"
+              ref={strip}
               aria-label="내 체형과 체형 프리셋"
               tabIndex={0}
               className="horizontal-scroll flex min-w-0 snap-x gap-2 overflow-x-auto overflow-y-hidden pb-2"

@@ -78,7 +78,7 @@ import { mockBvhContent } from "../lib/mockBvhContent";
 import { useModelStore } from "@/features/models/store/modelStore";
 import { useModelCatalog } from "@/features/models/hooks/useModelCatalog";
 import { resolveCharacter } from "@/features/models/lib/resolveCharacter";
-import { useExportStore, type ExportFormat } from "../store/exportStore";
+import { formatForJob, useExportStore, type ExportFormat } from "../store/exportStore";
 
 /** 저장 파라미터를 export URL에 싣는다. URL에는 이미 jobId·personIndex·candidateId가 있다. */
 export function withExportParams(
@@ -181,7 +181,7 @@ export function useSaveFlow(jobId: string | undefined) {
   const clearSelection = usePoseSelectionStore((s) => s.clearSelection);
 
   const folder = useExportStore((s) => s.folder);
-  const preferredFormat = useExportStore((s) => s.format);
+  const preferredFormat = useExportStore((s) => formatForJob(s, jobId));
   const fileName = useExportStore((s) => s.fileName);
   const status = useExportStore((s) => s.status);
   const savedPaths = useExportStore((s) => s.savedPaths);
@@ -292,6 +292,22 @@ export function useSaveFlow(jobId: string | undefined) {
     );
 
   const analysis = queryClient.getQueryData<AnalysisResult>(poseQueryKeys.result(jobId ?? ""));
+  const selectionState = usePoseSelectionStore.getState();
+  const bvhUnavailable = selections.some(([key, id]) => {
+    const index = Number(key);
+    const outcome = selectionState.refineByPerson[index];
+    return (
+      analysis?.people.find((p) => p.index === index)?.candidates.find((c) => c.id === id)
+        ?.source === "generation" ||
+      (analysis?.source !== "semantic" &&
+        outcome?.jobId === analysis?.jobId &&
+        outcome?.candidateId === id &&
+        !!outcome.release) ||
+      !!selectedSkin(selectionState.skinByPerson[index] ?? "default") ||
+      (selectionState.outlineByPerson[index] ?? 0) > 0 ||
+      selectionState.outlineEditingByPerson[index]
+    );
+  });
   const isSceneExport =
     effectiveFormat === "fbx" &&
     analysis?.source !== "semantic" &&
@@ -1306,6 +1322,7 @@ export function useSaveFlow(jobId: string | undefined) {
     /** 실제로 저장에 쓰는 포맷. 설정값과 다를 수 있다(서버가 FBX를 못 줄 때). */
     format: effectiveFormat,
     formatDowngraded,
+    bvhUnavailable,
     serverSupportsFbx,
     /** 실제로 저장에 쓰인 체형 이름. 기본 모델로 내려갔으면 그 이름이다. */
     characterName,

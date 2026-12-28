@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import type { RefineOutcome } from "../api/refine.contract";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useInstallationStore } from "@/features/installation/installationStore";
-import { useExportStore } from "@/features/export/store/exportStore";
+import { formatForJob, useExportStore } from "@/features/export/store/exportStore";
 import { modelRenderingAvailable } from "../preview/modelSupport";
 import type { AnalysisResult } from "../api/pose.contract";
 import { refineService } from "../api/refine.service";
@@ -161,7 +161,10 @@ export function useRefineSelection(data: AnalysisResult | undefined) {
                     modelRenderingAvailable() &&
                     result.capabilities.outputScopeCropping)) &&
                 result.capabilities.fbxExport &&
-                useExportStore.getState().format === "fbx"
+                formatForJob(
+                  useExportStore.getState(),
+                  usePoseSelectionStore.getState().jobId ?? undefined,
+                ) === "fbx"
                   ? { deferPreview: true }
                   : {}),
               });

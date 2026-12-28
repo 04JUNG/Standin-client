@@ -1,3 +1,4 @@
+import { tourAnchor } from "@/shared/lib/tourAnchor";
 import {
   featureAction,
   useFeatureView,
@@ -8,7 +9,7 @@ import { messageOf } from "@/shared/api/errors";
 import { transientPollError } from "@/features/pose-viewer/interactive/pollRecovery";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { RotateCcw } from "lucide-react";
+import { Check, RotateCcw } from "lucide-react";
 import { Button } from "@/shared/components/Button";
 import { Modal } from "@/shared/components/Modal";
 import { HandThumbnail } from "./HandThumbnail";
@@ -29,6 +30,7 @@ export function HandChips({
   const qc = useQueryClient();
   const owner = useInstallationStore((s) => s.credentials?.installationId ?? "");
   const [side, setSide] = useState<Side | null>(null);
+  const [both, setBoth] = useState(false);
   const [category, setCategory] = useState("");
   const [query, setQuery] = useState("");
   const entry = state.entries.find((e) => e.personIndex === personIndex);
@@ -84,10 +86,21 @@ export function HandChips({
           catalog.categories[0]?.presets ??
           [])
   ).filter((p) => !filter || `${p.label} ${p.description}`.toLocaleLowerCase().includes(filter));
+  const selected = (id: string) =>
+    both ? sides.every((s) => selection[s] === id) : !!side && selection[side] === id;
+  const recommendations = side
+    ? selection.observation[side].candidates
+        .map((id) => byId.get(id))
+        .filter((p): p is HandPreset => !!p)
+    : [];
+  const suggested = !filter && !category && !both ? recommendations : [];
+  const remaining = displayed.filter((p) => !suggested.includes(p));
+  const presetName = (s: Side) =>
+    byId.get(selection[s])?.label ?? (selection[s] === "source_pose" ? "원본 손" : selection[s]);
   const select = (id: string) => {
-    if (side && !state.pending) {
+    if (side && !state.pending && !selected(id)) {
       featureAction("hand_library", "selected", state.jobId, { personIndex });
-      state.change(selection, { [side]: id });
+      state.change(selection, both ? { left: id, right: id } : { [side]: id });
     }
   };
   const tile = (p: HandPreset) => (
@@ -96,16 +109,20 @@ export function HandChips({
       key={p.id}
       aria-label={p.label}
       disabled={state.pending}
-      aria-pressed={!!side && selection[side] === p.id}
+      aria-pressed={selected(p.id)}
       onClick={() => select(p.id)}
-      className={`flex min-h-[136px] flex-col items-center justify-center gap-1 rounded-lg border p-2 text-[12px] text-text-primary hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-brand-sky disabled:opacity-50 ${side && selection[side] === p.id ? "border-brand-coral bg-surface-2" : "border-border"}`}
+      className={`relative flex min-h-[136px] flex-col items-center justify-center gap-1 rounded-lg border p-2 text-[12px] text-text-primary hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-brand-sky disabled:opacity-50 ${selected(p.id) ? "border-brand-ink bg-surface-2" : "border-border"}`}
     >
+      {selected(p.id) && (
+        <Check aria-hidden className="absolute right-1.5 top-1.5 h-4 w-4 text-text-primary" />
+      )}
       {side && <HandThumbnail preset={p} side={side} librarySha={catalog.library_sha256} large />}
       <span>{p.label}</span>
     </button>
   );
   return (
     <section
+      {...tourAnchor("review.hands")}
       aria-label={`인물 ${personIndex + 1} 손 선택`}
       className={`flex flex-col gap-2 border-t border-border ${compact ? "p-2" : "p-3"}`}
     >
@@ -139,6 +156,7 @@ export function HandChips({
             onClick={() => {
               featureAction("hand_library", "open", state.jobId, { personIndex });
               setSide(s);
+              setBoth(false);
               setCategory("");
               setQuery("");
             }}
@@ -153,7 +171,7 @@ export function HandChips({
             )}
             <span className="min-w-0 text-[12px] text-text-primary">
               <span className="block">
-                {labels[s]} · {byId.get(selection[s])?.label ?? selection[s]}
+                {labels[s]} · {presetName(s)}
               </span>
               <span className="text-text-secondary">{status(s)}</span>
             </span>
@@ -179,12 +197,44 @@ export function HandChips({
           journeyExit("hand_library", "hand_selection", "close", state.jobId);
           setSide(null);
         }}
-        title={`인물 ${personIndex + 1}의 ${side ? labels[side] : "손"} · 그림 속 인물 기준`}
+        title={`인물 ${personIndex + 1}의 ${both ? "양손" : side ? labels[side] : "손"} · 그림 속 인물 기준`}
         width="lg"
       >
         <div className="flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-2 text-[12px] text-text-secondary">
-            <span>{side ? labels[side] : "손"} 미리보기</span>
+          <div
+            role="group"
+            aria-label="손 모양을 적용할 곳"
+            className="sticky -top-4 z-20 grid grid-cols-3 gap-1 border-b border-border bg-surface-0 py-2"
+          >
+            {([...sides, "both"] as const).map((s) => {
+              const active = both ? s === "both" : s === side;
+              return (
+                <button
+                  key={s}
+                  type="button"
+                  aria-pressed={active}
+                  className={`min-w-0 rounded-lg px-1 py-2 text-xs focus-visible:ring-2 focus-visible:ring-brand-sky ${active ? "bg-brand-ink text-white" : "bg-surface-1 text-text-primary hover:bg-surface-2"}`}
+                  onClick={() => {
+                    setBoth(s === "both");
+                    if (s !== "both") setSide(s);
+                  }}
+                >
+                  <span className="block font-semibold">{s === "both" ? "양손" : labels[s]}</span>
+                  <span className="mt-1 block truncate">
+                    {s === "both" ? "같은 모양" : presetName(s)}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-text-secondary">
+            <span role="status">
+              {state.pending
+                ? "손 모양 적용 중…"
+                : both
+                  ? "고르면 양손에 바로 적용돼요."
+                  : `고르면 ${side ? labels[side] : "손"}에 바로 적용돼요.`}
+            </span>
             <button
               type="button"
               className="shrink-0 underline focus-visible:ring-2 focus-visible:ring-brand-sky"
@@ -212,15 +262,10 @@ export function HandChips({
               className="h-10 rounded-lg border border-border bg-surface-0 px-3 text-[14px] text-text-primary"
             />
           </label>
-          {!filter && side && (
+          {suggested.length > 0 && (
             <div>
               <p className="mb-2 text-[12px] text-text-secondary">추천 후보</p>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {selection.observation[side].candidates
-                  .map((id) => byId.get(id))
-                  .filter((p): p is HandPreset => !!p)
-                  .map(tile)}
-              </div>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{suggested.map(tile)}</div>
             </div>
           )}
           <div aria-label="손 분류" className="flex flex-wrap gap-1">
@@ -231,7 +276,7 @@ export function HandChips({
                 setCategory("all");
                 setQuery("");
               }}
-              className="rounded bg-surface-2 px-2 py-1.5 text-[12px] text-text-primary"
+              className={`rounded px-2 py-1.5 text-[12px] focus-visible:ring-2 focus-visible:ring-brand-sky ${category === "all" ? "bg-brand-ink text-white" : "bg-surface-2 text-text-primary"}`}
             >
               전체 {presets.length}
             </button>
@@ -250,8 +295,10 @@ export function HandChips({
               </button>
             ))}
           </div>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{displayed.map(tile)}</div>
-          {!displayed.length && (
+          {remaining.length > 0 && (
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{remaining.map(tile)}</div>
+          )}
+          {!remaining.length && !suggested.length && (
             <p className="text-[12px] text-text-secondary">해당하는 손 모양이 없습니다.</p>
           )}
           {state.changeError && (
@@ -259,9 +306,9 @@ export function HandChips({
               {messageOf(state.changeError, "선택을 저장하지 못했습니다. 다시 선택해 주세요.")}
             </p>
           )}
-          <div className="sticky bottom-0 border-t border-border bg-surface-0 pt-3">
+          <div className="sticky -bottom-4 z-10 border-t border-border bg-surface-0 py-2">
             <Button className="w-full" disabled={state.pending} onClick={() => setSide(null)}>
-              {state.pending ? "저장 중…" : "선택 완료"}
+              {state.pending ? "저장 중…" : "완료"}
             </Button>
           </div>
         </div>

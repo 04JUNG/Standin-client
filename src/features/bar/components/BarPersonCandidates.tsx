@@ -105,7 +105,7 @@ function BarPersonCandidatesContent({ person, analysis, onPickPerson }: BarPerso
           {selectable ? (
             <ExportSwitch
               personIndex={person.index}
-              label={`인물 ${person.index + 1} 선택`}
+              label={`인물 ${person.index + 1} 저장 포함`}
               included={included}
               onChange={(value) => setPersonIncluded(person.index, value)}
             />

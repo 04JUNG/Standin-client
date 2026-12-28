@@ -32,7 +32,7 @@ import { useQueries } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import type { ReviewModel } from "../preview/mountReviewModel";
 import { apiFetchResponse } from "@/shared/api/client";
-import { useExportStore } from "@/features/export/store/exportStore";
+import { formatForJob, useExportStore } from "@/features/export/store/exportStore";
 import {
   framedExportUrl,
   rememberFramedFormat,
@@ -117,7 +117,9 @@ export function useFramedReview(jobId: string | undefined) {
       },
     })),
   });
-  const format = useExportStore((s) => s.format);
+  const preferredFormat = useExportStore((s) => formatForJob(s, jobId));
+  const supportsFbx = review.data?.capabilities.fbxExport === true;
+  const format = supportsFbx ? preferredFormat : "bvh";
   const hands = useHands(
     review.data,
     review.items.map((i) => i.personIndex),
@@ -144,8 +146,22 @@ export function useFramedReview(jobId: string | undefined) {
     review.data?.capabilities.fbxExport === true &&
     (bodyMode || review.data.capabilities.outputScopeCropping === true);
   const generatedSelected = review.items.some((i) => i.candidate.source === "generation");
-  const requiresFbx = format !== "fbx" && (generatedSelected || releaseMode);
-  const generatedReviewUnavailable = format === "fbx" && generatedSelected && !enabled;
+  const appearanceSelected = review.items.some(
+    ({ personIndex }) =>
+      !!selectedSkin(skins?.[personIndex] ?? "default") ||
+      (outlines?.[personIndex] ?? 0) > 0 ||
+      outlineEditing?.[personIndex],
+  );
+  const fbxOnlyReason = releaseMode
+    ? "이 보정 포즈는 FBX로만 저장할 수 있어요."
+    : generatedSelected
+      ? "새로 만든 포즈는 FBX로만 저장할 수 있어요."
+      : appearanceSelected
+        ? "스킨이나 외곽선을 적용한 포즈는 FBX로만 저장할 수 있어요."
+        : undefined;
+  const requiresFbx = format !== "fbx" && !!fbxOnlyReason;
+  const generatedReviewUnavailable =
+    generatedSelected && (!supportsFbx || (format === "fbx" && !enabled && !interactiveEnabled));
   const requests = review.items.map((item) => {
     const scope = previewScope(review.data?.people.find((p) => p.index === item.personIndex));
     const character = resolveCharacter({
@@ -378,8 +394,9 @@ export function useFramedReview(jobId: string | undefined) {
     })),
   });
   const outlineUnsupported =
-    !releaseMode && !interactiveEnabled && requests.some((r) => !!r.appearance);
-  const skinUnsupported = !releaseMode && !interactiveEnabled && requests.some((r) => !!r.skin);
+    format === "fbx" && !releaseMode && !interactiveEnabled && requests.some((r) => !!r.appearance);
+  const skinUnsupported =
+    format === "fbx" && !releaseMode && !interactiveEnabled && requests.some((r) => !!r.skin);
   const preparationError =
     outlineUnsupported ||
     skinUnsupported ||
@@ -496,6 +513,7 @@ export function useFramedReview(jobId: string | undefined) {
       : undefined;
   return {
     ...review,
+    formatOptions: { format, supportsFbx, fbxOnlyReason },
     hands,
     items: review.items.map((item, index) => ({
       ...item,
@@ -602,11 +620,13 @@ export function useFramedReview(jobId: string | undefined) {
     })),
     requiresFbx,
     downloadReady,
-    preparationLoading: releaseMode
-      ? !downloadReady && !releaseModels.some((q) => q.isError)
-      : interactiveEnabled
-        ? !interactive.ready && !interactive.failed
-        : preparationLoading,
+    preparationLoading: requiresFbx
+      ? false
+      : releaseMode
+        ? !downloadReady && !releaseModels.some((q) => q.isError)
+        : interactiveEnabled
+          ? !interactive.ready && !interactive.failed
+          : preparationLoading,
     preparationError: releaseMode
       ? releaseModels.some((q) => q.isError)
       : interactiveEnabled

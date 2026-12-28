@@ -187,9 +187,37 @@ it("shows the last used body without offering automatic recommendation for a leg
     lastUsed: { characterId: "female-base", controls: { height: 168 }, usedAt: "" },
   });
   show();
-  expect(await screen.findByText("현재 체형: 주인공 A")).toBeInTheDocument();
+  await waitFor(() =>
+    expect(screen.getByRole("region", { name: "마지막으로 고른 체형" })).toHaveTextContent(
+      "주인공 A",
+    ),
+  );
   expect(screen.queryByText("자동 추천")).not.toBeInTheDocument();
   expect(putPreferences).not.toHaveBeenCalled();
+});
+
+it("marks only the matching saved card, even if hidden in the picker", async () => {
+  prefs.current = base({
+    lastUsed: { characterId: "female-base", controls: { height: 168 }, usedAt: "" },
+    pickerVisibility: { hiddenPresetIds: [], hiddenCardIds: ["card_1"] },
+  });
+  show();
+  await waitFor(() =>
+    expect(screen.getByRole("region", { name: "새 작업의 시작 체형" })).toHaveTextContent(
+      "주인공 A",
+    ),
+  );
+  expect(screen.getAllByText("시작 체형")).toHaveLength(1);
+  expect(screen.getByText("시작 체형").parentElement).toHaveTextContent("주인공 A");
+  expect(screen.getByRole("checkbox", { name: "주인공 A 체형 더보기에 표시" })).not.toBeChecked();
+});
+it("does not mark an unmodified preset for a custom height without a matching card", async () => {
+  prefs.current = base({
+    lastUsed: { characterId: "female-base", controls: { height: 169 }, usedAt: "" },
+  });
+  show();
+  expect(await screen.findByText(/기본형 \(수정됨\)/)).toBeVisible();
+  expect(screen.queryByText("시작 체형")).toBeNull();
 });
 
 it("shows separate new and previous presets while preserving the personal card and last-used mode", async () => {
@@ -222,7 +250,8 @@ it("shows separate new and previous presets while preserving the personal card a
     ],
   });
   show();
-  expect(screen.getByText(/마지막으로 사용한 체형으로 시작해요/)).toBeInTheDocument();
+  expect(screen.getByText("남성 · 기본형 · 8.3등신")).toBeInTheDocument();
+  expect(screen.getByText("시작 체형")).toBeVisible();
   expect(await screen.findByRole("button", { name: "주인공 A 이름 변경" })).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "여성" }));
   expect(screen.queryByRole("button", { name: /8.3등신/ })).toBeNull();

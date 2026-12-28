@@ -1,3 +1,4 @@
+import { tourAnchor } from "@/shared/lib/tourAnchor";
 import { initialSearchQuery } from "./searchDraft";
 import { useLocation } from "react-router-dom";
 import { Loader2, Search } from "lucide-react";
@@ -32,6 +33,7 @@ export function SearchPage() {
           )}
         </div>
         <form
+          {...tourAnchor("search.form")}
           className="flex flex-col gap-3 rounded-xl border border-border bg-surface-0 p-5"
           onSubmit={(e) => {
             e.preventDefault();

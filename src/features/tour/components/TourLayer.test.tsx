@@ -27,7 +27,6 @@ Element.prototype.scrollIntoView = vi.fn();
 beforeEach(() => {
   useTourStore.setState({
     active: false,
-    acknowledged: [],
     completedAt: null,
     dismissedAt: null,
   });
@@ -42,7 +41,7 @@ describe("TourLayer", () => {
   it("첫 실행 홈에서 저절로 시작한다", async () => {
     renderTour();
     expect(await screen.findByRole("dialog", { name: "앱 사용법 튜토리얼" })).toBeInTheDocument();
-    expect(screen.getByText("Standin 사용법을 함께 볼까요?")).toBeInTheDocument();
+    expect(screen.getByText("포즈 찾기")).toBeInTheDocument();
   });
 
   it("동의 등록 전에는 시작하지 않는다", () => {
@@ -62,12 +61,10 @@ describe("TourLayer", () => {
     expect(screen.queryByRole("dialog", { name: "앱 사용법 튜토리얼" })).not.toBeInTheDocument();
   });
 
-  it("'다음'을 누르면 다음 설명으로 넘어간다", async () => {
-    const user = userEvent.setup();
+  it("입력 전에 안내를 넘길 필요가 없다", async () => {
     renderTour();
-    await screen.findByText("Standin 사용법을 함께 볼까요?");
-    await user.click(screen.getByRole("button", { name: "다음" }));
-    expect(await screen.findByText("여기서 화면을 옮깁니다")).toBeInTheDocument();
+    expect(await screen.findByText("사용법 · 1 / 5")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "다음" })).toBeNull();
   });
 
   it("그만두면 사라지고 그만둔 시각이 남는다", async () => {
@@ -113,15 +110,15 @@ describe("TourLayer", () => {
 
   it("강조할 요소 둘레만 남기고 덮는다", async () => {
     mockRects();
-    useTourStore.setState({ active: true, acknowledged: ["welcome"] });
+    useTourStore.setState({ active: true });
     const { container } = renderTour(
       "/app/home",
-      <aside {...tourAnchor("shell.sidebar")} data-rect="100,200,300,50">
+      <aside {...tourAnchor("home.dropzone")} data-rect="100,200,300,50">
         바
       </aside>,
     );
 
-    await screen.findByText("여기서 화면을 옮깁니다");
+    await screen.findByText("포즈 찾기");
     const doc = container.ownerDocument;
     await waitFor(() => expect(dims(doc)).toHaveLength(1));
 
@@ -137,11 +134,11 @@ describe("TourLayer", () => {
     // 요소와 같은 반경을 쓰면 8px 바깥에 그려진 테두리가 요소 모서리를 가로질러
     // 어긋나 보인다(스테이징에서 발견).
     mockRects();
-    useTourStore.setState({ active: true, acknowledged: ["welcome"] });
+    useTourStore.setState({ active: true });
     const { container } = renderTour(
       "/app/home",
       <aside
-        {...tourAnchor("shell.sidebar")}
+        {...tourAnchor("home.dropzone")}
         data-rect="100,200,300,50"
         style={{ borderRadius: "12px" }}
       >
@@ -149,7 +146,7 @@ describe("TourLayer", () => {
       </aside>,
     );
 
-    await screen.findByText("여기서 화면을 옮깁니다");
+    await screen.findByText("포즈 찾기");
     const doc = container.ownerDocument;
     await waitFor(() => expect(ring(doc)).toBeDefined());
     expect(ring(doc)!.getAttribute("style")).toContain("border-radius: 20px");
@@ -158,15 +155,15 @@ describe("TourLayer", () => {
 
   it("딤은 입력을 가로채지 않는다", async () => {
     mockRects();
-    useTourStore.setState({ active: true, acknowledged: ["welcome"] });
+    useTourStore.setState({ active: true });
     const { container } = renderTour(
       "/app/home",
-      <aside {...tourAnchor("shell.sidebar")} data-rect="100,200,300,50">
+      <aside {...tourAnchor("home.dropzone")} data-rect="100,200,300,50">
         바
       </aside>,
     );
 
-    await screen.findByText("여기서 화면을 옮깁니다");
+    await screen.findByText("포즈 찾기");
     const doc = container.ownerDocument;
     await waitFor(() => expect(dims(doc)).toHaveLength(1));
     // 딤이 클릭을 먹으면 강조되지 않은 후보를 고를 수 없고 main 스크롤도 멈춘다.
@@ -180,7 +177,6 @@ describe("TourLayer", () => {
     mockRects();
     useTourStore.setState({
       active: true,
-      acknowledged: ["welcome", "sidebar", "upload", "capture"],
     });
     const { container } = renderTour(
       "/app/jobs/abc",
@@ -190,7 +186,7 @@ describe("TourLayer", () => {
       </div>,
     );
 
-    await screen.findByText("가까운 포즈 후보입니다");
+    await screen.findByText("포즈 고르기");
     const doc = container.ownerDocument;
     await waitFor(() => expect(ring(doc)).toBeDefined());
     const style = ring(doc)!.getAttribute("style")!;
@@ -202,17 +198,17 @@ describe("TourLayer", () => {
   it("스크롤 컨테이너 밖으로 나간 부분은 강조하지 않는다", async () => {
     // 스크롤로 위가 잘린 요소를 그대로 강조하면 상단 앱 바 위에 테두리가 얹힌다.
     mockRects();
-    useTourStore.setState({ active: true, acknowledged: ["welcome"] });
+    useTourStore.setState({ active: true });
     const { container } = renderTour(
       "/app/home",
       <div style={{ overflow: "auto" }} data-rect="200,0,1024,400">
-        <aside {...tourAnchor("shell.sidebar")} data-rect="40,100,300,600">
+        <aside {...tourAnchor("home.dropzone")} data-rect="40,100,300,600">
           바
         </aside>
       </div>,
     );
 
-    await screen.findByText("여기서 화면을 옮깁니다");
+    await screen.findByText("포즈 찾기");
     const doc = container.ownerDocument;
     await waitFor(() => expect(ring(doc)).toBeDefined());
     const style = ring(doc)!.getAttribute("style")!;
@@ -224,7 +220,7 @@ describe("TourLayer", () => {
   it("안내할 스텝이 없는 화면에서는 이어보기 안내를 띄운다", async () => {
     vi.useFakeTimers();
     try {
-      useTourStore.setState({ active: true, acknowledged: [] });
+      useTourStore.setState({ active: true });
       renderTour("/app/settings");
       expect(screen.queryByText("튜토리얼이 아직 켜져 있습니다.")).not.toBeInTheDocument();
       await act(async () => {

@@ -6,7 +6,13 @@ import { cn } from "@/shared/lib/cn";
 import { AppShell } from "@/shared/components/AppShell";
 import { Button } from "@/shared/components/Button";
 import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
-import { BODY_KIND_LABEL, bodyKind, bodyRoleLabel, type BodyKind } from "./bodyPanel";
+import {
+  BODY_KIND_LABEL,
+  bodyKind,
+  bodyRoleLabel,
+  initialBodyLook,
+  type BodyKind,
+} from "./bodyPanel";
 import { NeutralImage, ShapeThumb } from "./LiveBodyView";
 import { useBodyLooks } from "./looks";
 import {
@@ -42,24 +48,27 @@ export function BodyPreferencesPage() {
   );
   const presets = looks.filter((l) => kindView === "all" || bodyKind(l) === kindView);
   const last = value?.lastUsed;
-  const lastLook = find(last?.characterId);
-  const lastLabel = last
-    ? (matchCard(cards, last.characterId, last.controls, lastLook?.shape)?.name ??
-      `${name(last.characterId)}${
-        last.controls && lastLook?.shape && !sameShape(lastLook.shape, last.controls, null)
-          ? " 수정"
-          : ""
-      }`)
-    : null;
+  const auto = value?.mode === "auto" && !last;
+  const start = auto ? undefined : last ? find(last.characterId) : initialBodyLook(looks, "male");
+  const startCard = last && matchCard(cards, last.characterId, last.controls, start?.shape);
+  const adjusted =
+    !!last?.controls && (!start?.shape || !sameShape(start.shape, last.controls, null));
+  const baseLabel = start
+    ? [BODY_KIND_LABEL[bodyKind(start)], start.displayName ?? "기본형"].join(" · ")
+    : last
+      ? "이전 체형"
+      : "남성 기본형";
+  const label = auto
+    ? "인물에 맞춰 자동 추천"
+    : (startCard?.name ?? (adjusted ? baseLabel + " (수정됨)" : baseLabel));
 
   return (
     <AppShell title="체형 커스텀">
       <div className="mx-auto max-w-[880px] space-y-6">
         <div>
           <h2 className="text-[22px] font-bold text-text-primary">체형 커스텀</h2>
-          <p className="mt-1 text-[14px] text-text-secondary">
-            자주 그리는 캐릭터 체형을 만들어 카드로 저장하세요. 저장한 카드는 후보 화면의 ‘체형
-            더보기’에서 바로 고를 수 있어요.
+          <p className="mt-1 text-sm text-text-secondary">
+            저장한 체형은 포즈 후보 화면의 ‘체형 더보기’에서 인물별로 적용할 수 있어요.
           </p>
         </div>
 
@@ -76,17 +85,42 @@ export function BodyPreferencesPage() {
         {value && (
           <section
             aria-labelledby="new-work-body-title"
-            className="space-y-3 rounded-xl border border-border bg-surface-0 p-4"
+            className="flex items-center gap-4 rounded-xl border border-border bg-surface-0 p-3"
           >
-            <h3 id="new-work-body-title" className="text-base font-bold">
-              새 작업을 시작할 때
-            </h3>
-            <p className="text-xs text-text-secondary">
-              마지막으로 사용한 체형으로 시작해요. 각 인물의 체형은 후보 화면에서 따로 바꿀 수 있어요.
-            </p>
-            {lastLabel && (
-              <p className="text-xs text-text-secondary">현재 체형: {lastLabel}</p>
+            {start && (
+              <div className="flex h-24 w-[72px] shrink-0 items-center justify-center overflow-hidden rounded-lg bg-surface-2">
+                {last?.controls ? (
+                  <ShapeThumb look={start} controls={last.controls} />
+                ) : (
+                  <NeutralImage option={start} />
+                )}
+              </div>
             )}
+            <div className="min-w-0">
+              <h3 id="new-work-body-title" className="text-xs font-semibold text-text-secondary">
+                {value.mode === "auto" && last ? "마지막으로 고른 체형" : "새 작업의 시작 체형"}
+              </h3>
+              <p
+                className="my-1 break-words text-lg font-bold text-text-primary"
+                aria-live="polite"
+              >
+                {label}
+                {startCard && (
+                  <span className="ml-2 text-sm font-normal text-text-secondary">
+                    {baseLabel} 기반
+                  </span>
+                )}
+              </p>
+              <p className="text-xs text-text-secondary">
+                {auto
+                  ? "후보 화면에서 인물마다 체형을 바꿀 수 있어요."
+                  : last && !start
+                    ? "이전 체형의 모델 정보를 확인할 수 없어요. 후보 화면에서 적용된 체형을 확인하세요."
+                    : last
+                      ? "마지막으로 사용한 체형이에요. 후보 화면의 ‘체형 더보기’에서 바꿀 수 있어요."
+                      : "다음부터는 후보 화면에서 마지막으로 고른 체형을 사용해요."}
+              </p>
+            </div>
           </section>
         )}
 
@@ -111,7 +145,7 @@ export function BodyPreferencesPage() {
                 onClick={() => navigate("/app/models/custom")}
                 aria-label="새 체형 만들기"
                 className={cn(
-                  "flex min-h-[260px] flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-border bg-surface-0 p-3 text-center transition-colors",
+                  "flex min-h-28 flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-border bg-surface-0 p-3 text-center transition-colors",
                   "hover:border-brand-coral hover:text-brand-coral",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-sky",
                 )}
@@ -126,6 +160,7 @@ export function BodyPreferencesPage() {
                 <CardTile
                   key={card.cardId}
                   card={card}
+                  current={value.mode === "last_used" && card.cardId === startCard?.cardId}
                   look={find(card.characterId)}
                   baseName={name(card.characterId)}
                   editable={supported}
@@ -189,14 +224,19 @@ export function BodyPreferencesPage() {
               </div>
             </div>
             <p className="mt-1 text-[12px] text-text-secondary">
-              기본 모델은 바꾸거나 지울 수 없어요. 조절 가능한 모델을 누르면 그 체형에서 커스텀을
-              시작해요.
+              모델을 눌러 새 체형을 만들어 보세요. 기본 모델은 그대로 유지돼요.
             </p>
             <div className="mt-3 grid grid-cols-2 gap-4 md:grid-cols-3">
               {presets.map((look) => (
                 <PresetTile
                   key={look.characterId}
                   look={look}
+                  current={
+                    value?.mode === "last_used" &&
+                    !startCard &&
+                    !adjusted &&
+                    look.characterId === start?.characterId
+                  }
                   pickerToggle={
                     picker.supported ? (
                       <PickerToggle
@@ -257,8 +297,18 @@ export function BodyPreferencesPage() {
   );
 }
 
-/** 내 체형 카드 한 장: 누르면 편집, 연필로 이름 변경(그 자리에서), 휴지통으로 삭제. */
+function StartMarker() {
+  return (
+    <span className="pointer-events-none absolute left-3 top-3 z-10 inline-flex items-center gap-1 rounded-md bg-brand-ink px-2 py-1 text-xs font-semibold text-white">
+      <Check className="h-3.5 w-3.5" aria-hidden />
+      시작 체형
+    </span>
+  );
+}
+
+/** 내 체형 카드는 편집, 이름 변경, 삭제를 지원한다. */
 function CardTile({
+  current,
   card,
   look,
   baseName,
@@ -269,6 +319,7 @@ function CardTile({
   onDelete,
   pickerToggle,
 }: {
+  current: boolean;
   card: BodyCard;
   look?: BodyLook;
   baseName: string;
@@ -299,7 +350,13 @@ function CardTile({
     setRenaming(null);
   }
   return (
-    <div className="flex flex-col gap-2 rounded-xl border border-border bg-surface-0 p-3">
+    <div
+      className={cn(
+        "relative flex flex-col gap-2 rounded-xl border bg-surface-0 p-3",
+        current ? "border-brand-ink" : "border-border",
+      )}
+    >
+      {current && <StartMarker />}
       <button
         type="button"
         onClick={onOpen}
@@ -385,10 +442,12 @@ function CardTile({
 
 /** 기본 모델은 유지하고, 선택창에 표시할지는 별도로 정한다. */
 function PresetTile({
+  current,
   look,
   onCustomize,
   pickerToggle,
 }: {
+  current: boolean;
   look: BodyLook;
   onCustomize?: () => void;
   pickerToggle?: React.ReactNode;
@@ -412,9 +471,16 @@ function PresetTile({
       </span>
     </>
   );
-  const box = "flex flex-col gap-2 rounded-xl border border-border bg-surface-0 p-3 text-left";
+  const box = "relative flex flex-col gap-2 rounded-xl border bg-surface-0 p-3 text-left";
   return (
-    <div className={cn(box, onCustomize && "transition-colors hover:border-brand-sky/60")}>
+    <div
+      className={cn(
+        box,
+        current ? "border-brand-ink" : "border-border",
+        onCustomize && "transition-colors hover:border-brand-sky/60",
+      )}
+    >
+      {current && <StartMarker />}
       {onCustomize ? (
         <button
           type="button"

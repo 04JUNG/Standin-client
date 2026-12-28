@@ -1,6 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { Search } from "lucide-react";
-import { Camera, MessageSquare, AlertCircle, ExternalLink } from "lucide-react";
+import { Search, Camera, MessageSquare, AlertCircle, ExternalLink } from "lucide-react";
 import { AppShell } from "@/shared/components/AppShell";
 import { ShortcutKey } from "@/shared/components/ShortcutKey";
 import { useShortcuts } from "@/shared/hooks/useShortcuts";
@@ -15,10 +14,6 @@ import { captureService } from "@/features/capture/api/capture.service";
 import { openExternal } from "@/shared/lib/openExternal";
 import { env } from "@/shared/lib/env";
 
-/**
- * 홈 화면(docs/03 §4, docs/04 §7). 입력 수단은 파일(DropZone)과 화면 캡처 둘이다.
- * 나머지 한 칸은 랜딩 설문으로 보내, 지금 없는 기능의 수요를 사용자에게서 직접 받는다.
- */
 /** 권한 오류에서만 쓰는 작은 복구 버튼. */
 const RECOVERY_BUTTON = [
   "rounded-md border border-brand-coral/40 px-2 py-1 text-[12px] font-semibold",
@@ -53,7 +48,7 @@ export function HomePage() {
           어떤 장면을 3D 포즈로 바꿔볼까요?
         </h2>
         <p className="mt-1 text-[14px] text-text-secondary">
-          파일을 놓거나 화면에서 필요한 부분만 바로 캡처하세요.
+          그림을 넣거나 찾고 싶은 동작을 문장으로 적어 보세요.
         </p>
 
         <div className="mt-6">
@@ -94,49 +89,38 @@ export function HomePage() {
             />
           </button>
 
-          {/* 앱 밖(브라우저)으로 나가는 링크라, 라벨과 아이콘으로 그 사실을 먼저 알린다. */}
+          <button
+            {...tourAnchor("home.search")}
+            type="button"
+            onClick={() => navigate("/app/search")}
+            className="flex items-center gap-3 rounded-xl border border-border bg-surface-0 p-4 text-left transition-colors hover:border-brand-sky focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-sky"
+          >
+            <Search className="h-5 w-5 text-brand-ink" aria-hidden />
+            <span>
+              <span className="block text-sm font-semibold text-text-primary">
+                문장으로 포즈 찾기
+              </span>
+              <span className="text-xs text-text-secondary">그림 없이 동작을 설명해 검색</span>
+            </span>
+          </button>
+        </div>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => navigate("/app/hands")}
+            className="rounded-lg border border-border bg-surface-0 px-4 py-2 text-sm hover:border-brand-sky focus-visible:ring-2 focus-visible:ring-brand-sky"
+          >
+            손 라이브러리 보기
+          </button>
           <button
             type="button"
             onClick={() => void openExternal(`${env.webBaseUrl}/feedback/`)}
-            className={[
-              "flex items-center gap-3 rounded-xl border p-4 text-left transition-colors",
-              "border-border bg-surface-0 hover:border-brand-sky hover:bg-brand-sky/5",
-              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-sky",
-            ].join(" ")}
+            className="inline-flex items-center gap-1.5 rounded-lg px-2 py-2 text-[13px] text-text-secondary hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-brand-sky"
           >
-            <MessageSquare className="h-5 w-5 text-brand-ink" aria-hidden />
-            <div>
-              <div className="text-[14px] font-semibold text-text-primary">의견 보내기</div>
-              <div className="text-[12px] text-text-secondary">
-                필요한 기능과 불편한 점을 설문으로 알려주세요.
-              </div>
-            </div>
-            <ExternalLink className="ml-auto h-4 w-4 shrink-0 text-text-secondary" aria-hidden />
+            <MessageSquare className="h-4 w-4" aria-hidden /> 의견 보내기{" "}
+            <ExternalLink className="h-3.5 w-3.5" aria-hidden />
           </button>
         </div>
-
-        <button
-          type="button"
-          onClick={() => navigate("/app/search")}
-          className="mt-4 flex w-full items-center gap-3 rounded-xl border border-border bg-surface-0 p-4 text-left transition-colors hover:border-brand-sky focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-sky"
-        >
-          <Search className="h-5 w-5 text-brand-sky" aria-hidden />
-          <span>
-            <span className="block text-[14px] font-semibold text-text-primary">
-              문장으로 포즈 찾기
-            </span>
-            <span className="text-[12px] text-text-secondary">
-              찾고 싶은 동작을 적고 비슷한 포즈를 골라보세요.
-            </span>
-          </span>
-        </button>
-        <button
-          type="button"
-          onClick={() => navigate("/app/hands")}
-          className="mt-3 rounded-lg border border-border bg-surface-0 px-4 py-3 text-sm hover:border-brand-sky focus-visible:ring-2 focus-visible:ring-brand-sky"
-        >
-          손 라이브러리 보기
-        </button>
         {captureError && (
           <div role="alert" className="mt-3 flex items-start gap-2 text-[13px] text-brand-coral">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
