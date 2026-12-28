@@ -2,17 +2,16 @@ export function AcquisitionConsentFields({
   value,
   onChange,
   disabled = false,
+  compact = false,
 }: {
   value: boolean;
   onChange(value: boolean): void;
   disabled?: boolean;
+  compact?: boolean;
 }) {
-  return (
-    <fieldset
-      disabled={disabled}
-      className="space-y-3 rounded-xl border border-border p-4 text-sm text-text-primary"
-    >
-      <legend className="px-1 font-bold">설치별 광고 유입·사용 이력 연결 (선택)</legend>
+  const details = (
+    <div className="space-y-3">
+      {" "}
       <p className="leading-6 text-text-secondary">
         어떤 광고가 실제 이용에 도움이 되는지 확인하기 위해, 광고 전용 설치 파일이나 앱 열기 링크의
         구분값과 이 설치의 식별자·동의 확인 시각을 연결합니다. 연결 후 활성 이용·분석 성공·후보
@@ -25,10 +24,34 @@ export function AcquisitionConsentFields({
         이용할 수 있습니다. 설정에서 철회하면 광고 구분값은 삭제하며 재연결 방지용 동의 확인 시각은
         설치 기록 삭제까지 남습니다. 운영·문의: Standin · standin.asm@gmail.com.
       </p>
-      <label className="flex items-start gap-3">
+    </div>
+  );
+  return (
+    <fieldset
+      disabled={disabled}
+      className="min-w-0 space-y-3 rounded-xl border border-border bg-surface-0 p-4 text-sm text-text-primary"
+    >
+      <legend className="px-1 font-bold">설치별 광고 유입·사용 이력 연결 (선택)</legend>
+      {compact ? (
+        <>
+          <p className="leading-5 text-text-secondary">
+            이 설치의 광고 유입 경로와 앱 이용 기록을 연결해 최대 90일간 집계해요. 원고는 사용하지
+            않아요.
+          </p>
+          <details>
+            <summary className="cursor-pointer font-semibold">
+              광고 연결 항목과 보관 기간 자세히 보기
+            </summary>
+            <div className="pt-2">{details}</div>
+          </details>
+        </>
+      ) : (
+        details
+      )}
+      <label className="flex cursor-pointer items-start gap-3">
         <input
           type="checkbox"
-          className="mt-1"
+          className="mt-0.5 h-4 w-4 shrink-0 accent-brand-ink"
           checked={value}
           onChange={(e) => onChange(e.target.checked)}
         />

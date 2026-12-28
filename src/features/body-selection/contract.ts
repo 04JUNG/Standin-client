@@ -32,7 +32,9 @@ export const bodyShapeSchema = z.object({
   controls: controlsSchema,
   shapeSha256: sha,
 });
+const cardIdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 export const selectionSchema = z.object({
+  cardId: cardIdSchema.nullable().optional(),
   schemaVersion: z.literal("body-selection.v1"),
   previewOnly: z.literal(true).optional(),
   personIndex: z.number().int().nonnegative(),
@@ -89,7 +91,7 @@ export const shapeRuntimeSchema = z.object({
 });
 /** 체형 커스텀에서 이름 붙여 저장한 체형("주인공 A"). 성별은 기준 체형(characterId)을 따른다. */
 export const bodyCardSchema = z.object({
-  cardId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/),
+  cardId: cardIdSchema,
   name: z.string().min(1).max(64),
   characterId: id,
   controls: controlsSchema,
@@ -108,6 +110,7 @@ export const preferencesSchema = z.object({
   mode: z.enum(["auto", "last_used"]),
   /** 내 체형 카드. 카드를 모르는 BFF는 빼고 보낸다. */
   cards: z.array(bodyCardSchema).optional(),
+  supportsCardSelection: z.boolean().optional(),
   pickerVisibility: z
     .object({
       hiddenPresetIds: z.array(id).max(256),
@@ -116,7 +119,12 @@ export const preferencesSchema = z.object({
     .optional(),
   /** 마지막으로 직접 고른 체형. 서버가 체형을 고를 때마다 적는다. */
   lastUsed: z
-    .object({ characterId: id, controls: controlsSchema.nullable(), usedAt: z.string() })
+    .object({
+      characterId: id,
+      controls: controlsSchema.nullable(),
+      usedAt: z.string(),
+      cardId: cardIdSchema.nullable().optional(),
+    })
     .nullable()
     .optional(),
   /**
@@ -210,7 +218,12 @@ export type ShapeControl = z.infer<typeof shapeControlSchema>;
 export type BodyCard = z.infer<typeof bodyCardSchema>;
 export type BodyChange =
   | { intent: "auto" | "inherit" }
-  | { intent: "manual"; characterId: string; shape?: { controls: Record<string, number> } };
+  | {
+      intent: "manual";
+      characterId: string;
+      cardId?: string;
+      shape?: { controls: Record<string, number> };
+    };
 export function sameBody(a: unknown, b: unknown) {
   const aa = bodyRefSchema.safeParse(a),
     bb = bodyRefSchema.safeParse(b);

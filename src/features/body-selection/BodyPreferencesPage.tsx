@@ -50,7 +50,8 @@ export function BodyPreferencesPage() {
   const last = value?.lastUsed;
   const auto = value?.mode === "auto" && !last;
   const start = auto ? undefined : last ? find(last.characterId) : initialBodyLook(looks, "male");
-  const startCard = last && matchCard(cards, last.characterId, last.controls, start?.shape);
+  const startCard =
+    last && matchCard(cards, last.characterId, last.controls, start?.shape, last.cardId);
   const adjusted =
     !!last?.controls && (!start?.shape || !sameShape(start.shape, last.controls, null));
   const baseLabel = start

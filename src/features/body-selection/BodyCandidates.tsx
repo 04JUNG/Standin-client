@@ -76,7 +76,7 @@ function useBodyTitle(job: string, person: Pick<PersonResult, "index">, selectio
   const cards = cardsOf(preferences);
   const id = selection?.resolvedBody?.characterId;
   const spec = options.data?.characters.find((c) => c.characterId === id)?.shape;
-  const card = matchCard(cards, id, selection?.shape?.controls ?? null, spec);
+  const card = matchCard(cards, id, selection?.shape?.controls ?? null, spec, selection?.cardId);
   return {
     source: sourceLabel(selection, card),
     title: card ? card.name : `${name(id)}${selection?.shape ? " 수정" : ""}`,
@@ -396,7 +396,10 @@ export function BodyExpand({
 
   /* ---- 내 체형 카드: 누르면 체형과 수치를 한 번에 이 인물에 적용 */
   const busy = mutation.isPending || !selection;
-  const currentCard = spec ? matchCard(cards, currentId, values, spec) : undefined;
+  const currentCard =
+    spec && !draft
+      ? matchCard(cards, currentId, selection?.shape?.controls, spec, selection?.cardId)
+      : undefined;
   const baseOf = (card: BodyCard) => characters.find((c) => c.characterId === card.characterId);
   const visibleCards = cards.filter((card) => {
     const base = baseOf(card);
@@ -416,6 +419,7 @@ export function BodyExpand({
       {
         intent: "manual",
         characterId: card.characterId,
+        ...(preferences?.supportsCardSelection ? { cardId: card.cardId } : {}),
         shape: { controls: card.controls },
       },
       {
@@ -427,7 +431,7 @@ export function BodyExpand({
   }
   function pick(option: BodyOption) {
     if (busy || !option.selectable) return;
-    if (option.characterId === currentId && !selection?.shape) return;
+    if (option.characterId === currentId && !selection?.shape && !currentCard) return;
     featureAction("body_selection", "selected", job, { personIndex: person.index });
     mutation.mutate(
       { intent: "manual", characterId: option.characterId },
@@ -451,7 +455,7 @@ export function BodyExpand({
       ? "손을 떼면 저장합니다"
       : mutation.isError
         ? null
-        : selection?.shape
+        : selection?.shape || currentCard
           ? "이 인물에 저장됨"
           : "처음 값 그대로";
 

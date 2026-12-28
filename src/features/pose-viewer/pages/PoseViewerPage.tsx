@@ -407,6 +407,7 @@ export function PoseViewerPage() {
                 </div>
                 {people.length > 1 && active ? (
                   <PersonSwitcher
+                    disabled={bodyEditing}
                     people={people}
                     active={active.index}
                     selected={selectedByPerson}

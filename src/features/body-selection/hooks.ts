@@ -179,7 +179,9 @@ export function useBodyControls(
         });
       }
     },
-    onError: async () => {
+    onError: async (_error, change) => {
+      if (change.intent === "manual" && change.cardId)
+        void qc.invalidateQueries({ queryKey: bodyKeys.preferences(owner), exact: true });
       await qc.invalidateQueries({ queryKey: bodyKeys.selection(owner, job, person.index) });
     },
   });

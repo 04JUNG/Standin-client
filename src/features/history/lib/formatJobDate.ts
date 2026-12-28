@@ -27,7 +27,7 @@ export function formatJobDate(iso: string, now: Date = new Date()): string {
 }
 
 /** 두 시각 사이의 **달력상** 일수. 24시간 단위가 아니다 — 23시와 01시는 하루 차이다. */
-function calendarDaysBetween(at: Date, now: Date): number {
+export function calendarDaysBetween(at: Date, now: Date): number {
   const startOfAt = new Date(at.getFullYear(), at.getMonth(), at.getDate()).getTime();
   const startOfNow = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   return Math.round((startOfNow - startOfAt) / 86_400_000);

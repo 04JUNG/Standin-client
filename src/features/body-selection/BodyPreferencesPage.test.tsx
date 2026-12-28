@@ -262,3 +262,26 @@ it("shows separate new and previous presets while preserving the personal card a
   expect(putPreferences).not.toHaveBeenCalled();
   expect(changeCard).not.toHaveBeenCalled();
 });
+
+it.each(["card_b", undefined, null, "removed"])(
+  "resolves duplicate card names only by exact identity %s",
+  async (cardId) => {
+    const original = base({});
+    const a = original.cards![0]!;
+    prefs.current = {
+      ...original,
+      cards: [a, { ...a, cardId: "card_b", name: "주인공 B" }],
+      lastUsed: { characterId: a.characterId, controls: a.controls, usedAt: "", cardId },
+    };
+    show();
+    await screen.findByRole("button", { name: "주인공 B 삭제" });
+    const start = await screen.findByRole("region", { name: "새 작업의 시작 체형" });
+    if (cardId === "card_b") {
+      expect(start).toHaveTextContent("주인공 B");
+      expect(screen.getByText("시작 체형").parentElement).toHaveTextContent("주인공 B");
+    } else {
+      expect(start).not.toHaveTextContent(/주인공/);
+      expect(screen.queryByText("시작 체형")).toBeNull();
+    }
+  },
+);

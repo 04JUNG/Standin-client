@@ -2,7 +2,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { historyService } from "../api/history.service";
 import { historyQueryKeys } from "../queryKeys";
 
-const PAGE_SIZE = 20;
+export const PAGE_SIZE = 20;
 
 /**
  * 작업 기록 목록.
@@ -17,7 +17,8 @@ export function useJobHistory() {
     queryFn: ({ pageParam, signal }) =>
       historyService.list({ limit: PAGE_SIZE, cursor: pageParam, signal }),
     initialPageParam: null as string | null,
-    getNextPageParam: (last) => last.nextCursor ?? undefined,
+    getNextPageParam: (last, _pages, _param, used) =>
+      last.nextCursor && !used.includes(last.nextCursor) ? last.nextCursor : undefined,
     staleTime: 30_000,
   });
 

@@ -123,18 +123,24 @@ export function matchCard(
   characterId: string | undefined,
   controls: Record<string, number> | null | undefined,
   spec?: ShapeSpec,
+  cardId?: string | null,
 ) {
-  if (!characterId) return undefined;
-  return cards.find(
+  // null은 직접 조절 또는 프리셋, undefined는 식별자 도입 이전의 기록이다.
+  if (!characterId || cardId === null || (!cardId && !controls)) return undefined;
+  const matches = cards.filter(
     (card) =>
+      (!cardId || card.cardId === cardId) &&
       card.characterId === characterId &&
       (spec
         ? sameShape(spec, card.controls, controls)
         : !!controls &&
+          Object.keys(card.controls).length === Object.keys(controls).length &&
           Object.entries(card.controls).every(
             ([key, value]) => Math.abs((controls[key] ?? NaN) - value) < 1e-6,
           )),
   );
+  // 삭제·수정한 카드의 이름을 다른 카드에서 빌려 오지 않는다.
+  return matches.length === 1 ? matches[0] : undefined;
 }
 
 /** 카드 읽기·추가·이름 변경·수치 변경·삭제. 저장이 끝나면 설정 캐시를 서버 값으로 바꾼다. */
