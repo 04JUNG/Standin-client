@@ -517,6 +517,11 @@ export function useSaveFlow(jobId: string | undefined) {
         if (!analysisResult) {
           throw new ApiError(409, "INVALID_SELECTION", "");
         }
+        const isFbx = format === "fbx";
+        const interactiveExport =
+          isFbx &&
+          env.interactivePreview &&
+          canUseInteractiveOperations(analysisResult.capabilities);
         const snapshot = () =>
           JSON.stringify({
             routeJob: latest.current.jobId,
@@ -583,21 +588,15 @@ export function useSaveFlow(jobId: string | undefined) {
         const files = await Promise.all(
           picks.map(async ([personIndexStr, candidateId]) => {
             const personIndex = Number(personIndexStr);
-            const outline = selectionState.outlineByPerson[personIndex] ?? 0;
-            const skin = selectedSkin(selectionState.skinByPerson[personIndex] ?? "default");
+            const outline = isFbx ? (selectionState.outlineByPerson[personIndex] ?? 0) : 0;
+            const skin = isFbx
+              ? selectedSkin(selectionState.skinByPerson[personIndex] ?? "default")
+              : undefined;
+            if (skin && !interactiveExport) throw new ApiError(422, "SKIN_UNSUPPORTED", "");
             if (
-              skin &&
-              (format !== "fbx" ||
-                !env.interactivePreview ||
-                !canUseInteractiveOperations(analysisResult.capabilities))
-            )
-              throw new ApiError(422, "SKIN_UNSUPPORTED", "");
-            if (
-              selectionState.outlineEditingByPerson[personIndex] ||
-              (outline > 0 &&
-                (format !== "fbx" ||
-                  !env.interactivePreview ||
-                  !canUseInteractiveOperations(analysisResult.capabilities)))
+              isFbx &&
+              (selectionState.outlineEditingByPerson[personIndex] ||
+                (outline > 0 && !interactiveExport))
             )
               throw new ApiError(422, "OUTLINE_UNSUPPORTED", "");
             const person = analysisResult.people.find((p) => p.index === personIndex);
@@ -649,11 +648,7 @@ export function useSaveFlow(jobId: string | undefined) {
                 currentOutcome.release.artifact_sha256,
               );
               downloadPath = exportUrl;
-            } else if (
-              env.interactivePreview &&
-              canUseInteractiveOperations(analysisResult.capabilities) &&
-              format === "fbx"
-            ) {
+            } else if (interactiveExport) {
               const owner = useInstallationStore.getState().credentials?.installationId ?? "";
               const current = interactiveController(owner, analysisResult.jobId, personIndex);
               const interactiveBinding = current.snapshot().binding;
@@ -938,8 +933,7 @@ export function useSaveFlow(jobId: string | undefined) {
         controller.signal.throwIfAborted();
         // A late response must never write an older selection to disk.
         if (
-          (env.interactivePreview &&
-            canUseInteractiveOperations(analysisResult.capabilities) &&
+          (interactiveExport &&
             files.some((f) => {
               if (f.releaseSha) {
                 const receipt = usePoseSelectionStore.getState().refineByPerson[f.personIndex];
