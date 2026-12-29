@@ -175,8 +175,10 @@ export function useFramedReview(jobId: string | undefined) {
         /* Invalid server URLs fail closed. */
       }
     }
-    const appearance = outlineAppearance(outlines?.[item.personIndex] ?? 0);
-    const skin = selectedSkin(skins?.[item.personIndex] ?? "default");
+    const appearance =
+      format === "fbx" ? outlineAppearance(outlines?.[item.personIndex] ?? 0) : undefined;
+    const skin =
+      format === "fbx" ? selectedSkin(skins?.[item.personIndex] ?? "default") : undefined;
     const baseIdentity = [
       owner,
       item.personIndex,
