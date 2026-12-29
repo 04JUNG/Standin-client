@@ -297,6 +297,16 @@ it("blocks BVH for generated poses until the user chooses FBX for this job", () 
   expect(m.ready).not.toHaveBeenCalled();
 });
 
+it("allows BVH download with a previously selected FBX skin and outline", () => {
+  m.format = "bvh";
+  m.finalCapability = true;
+  m.skin = "flesh";
+  m.outline = 1;
+  const { result } = mount();
+  expect(result.current.downloadReady).toBe(true);
+  expect(result.current.preparationError).toBe(false);
+  expect(m.ready).not.toHaveBeenCalled();
+});
 it("generated poses still require FBX and converter readiness", () => {
   m.generated = true;
   m.available = false;
