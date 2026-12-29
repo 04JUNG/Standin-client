@@ -242,15 +242,22 @@ function PersonEditor({
   const needsBody = bodies.entries.find((e) => e.error && !(e.personIndex in excludedPeople));
   const pending = pendingPeople.find((p) => p.index === index) ?? pendingPeople[0];
   const nextIndex = pending?.index ?? needsBody?.personIndex;
+  // A review-required pose must be picked by the user before the tour can
+  // offer confirmation. When already on that person, let the action pick
+  // the displayed candidate instead of navigating to the same tab again.
+  const shownChoice =
+    tab === "pose" && pending?.index === index && canRelease(shown) ? shown : undefined;
   const action = allSelected
     ? includedPeople.length + "명 확인하기"
     : !includedPeople.length
       ? "인물 포함하기"
-      : pending
-        ? "인물 " + (pending.index + 1) + " 포즈 선택"
-        : needsBody
-          ? "체형 확인"
-          : "저장 중…";
+      : shownChoice
+        ? shownChoice.rank + "번 포즈 선택"
+        : pending
+          ? "인물 " + (pending.index + 1) + " 포즈 선택"
+          : needsBody
+            ? "체형 확인"
+            : "저장 중…";
   const personLabel = (
     <div className="sq-line sq-person">
       <h2 aria-live="polite">인물 {index + 1}</h2>
@@ -304,15 +311,17 @@ function PersonEditor({
         className="sq-next"
         data-body-next
         type="button"
-        {...tourAnchor("jobs.confirm")}
+        {...(allSelected ? tourAnchor("jobs.confirm") : {})}
         disabled={
           updating || (!allSelected && nextIndex === undefined && includedPeople.length > 0)
         }
         onClick={() => {
           if (allSelected) confirm();
+          else if (shownChoice) choose(shownChoice.id);
           else if (!includedPeople.length) {
             const id = eligible ? index : analysis.selectablePeople[0].index;
             pick(id);
+            if (id === index) remember({ kind: "include", included: false });
             setPersonIncluded(id, true);
           } else if (nextIndex !== undefined) {
             pick(nextIndex);

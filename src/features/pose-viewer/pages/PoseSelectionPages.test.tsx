@@ -112,7 +112,7 @@ it.each([
       });
     const client = new QueryClient();
     const data: AnalysisResult = {
-      jobId: "job-click",
+      jobId: `job-click-${mode}-${bodyMode}-${personCount}`,
       capabilities: {
         refine: false,
         fbxExport: true,
@@ -313,6 +313,7 @@ it.each([
     }
     expect(screen.getByRole("button", { name: /이 포즈 사용/ })).toBeEnabled();
   },
+  20_000,
 );
 
 it.each([

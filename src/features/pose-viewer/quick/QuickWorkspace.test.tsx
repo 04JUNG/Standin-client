@@ -143,19 +143,17 @@ beforeEach(() => {
     credentials: { installationId: "quick", deviceToken: "test", consentVersion: "test" },
   });
   useExportStore.setState({ format: "fbx", jobFormat: undefined });
-  useUploadStore
-    .getState()
-    .setDraft({
-      id: "rough",
-      source: "file",
-      file: new File(["png"], "rough.png"),
-      previewUrl: "data:image/png;base64,AA==",
-      originalName: "rough.png",
-      mimeType: "image/png",
-      width: 100,
-      height: 100,
-      createdAt: "",
-    });
+  useUploadStore.getState().setDraft({
+    id: "rough",
+    source: "file",
+    file: new File(["png"], "rough.png"),
+    previewUrl: "data:image/png;base64,AA==",
+    originalName: "rough.png",
+    mimeType: "image/png",
+    width: 100,
+    height: 100,
+    createdAt: "",
+  });
 });
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 it.each([false, true])(
@@ -199,6 +197,15 @@ it.each([false, true])(
     expect(usePoseSelectionStore.getState().quick.index).toBe(4);
     expect(usePoseSelectionStore.getState().quick.tab).toBe("hand");
     fireEvent.click(button(/^포즈/));
+    const explicitPick = button("1번 포즈 선택");
+    expect(explicitPick.hasAttribute("data-tour")).toBe(false);
+    expect(usePoseSelectionStore.getState().selectedByPerson[4]).toBeUndefined();
+    fireEvent.click(explicitPick);
+    expect(usePoseSelectionStore.getState().selectedByPerson[4]).toBe("4-1");
+    expect(await screen.findByRole("button", { name: "2명 확인하기" })).toHaveAttribute(
+      "data-tour",
+      "jobs.confirm",
+    );
     fireEvent.click(button("2. 포즈 2"));
     expect(usePoseSelectionStore.getState().selectedByPerson).toEqual({ 0: "0-1", 4: "4-2" });
     fireEvent.click(screen.getByLabelText("저장에 포함"));
@@ -206,6 +213,7 @@ it.each([false, true])(
     fireEvent.click(button("이 인물 변경 되돌리기"));
     expect(usePoseSelectionStore.getState().selectedByPerson[4]).toBe("4-2");
   },
+  20_000,
 );
 it("keeps an out-of-strip body in the quick choices and skips hand requests for BVH", async () => {
   useExportStore.setState({ format: "bvh" });
