@@ -103,20 +103,17 @@ export function RoughOverview({
   current,
   excluded,
   onPick,
-  focusMode,
   className,
 }: {
   url: string;
   people: PersonResult[];
   current?: number;
   excluded: Readonly<Record<number, unknown>>;
-  focusMode?: boolean;
   onPick?: (personIndex: number) => void;
   className?: string;
 }) {
   const size = useImageSize(url);
   if (!size) return <OriginalImage url={url} className={cn("object-contain", className)} />;
-  const focus = focusMode && cropRect(people.find((p) => p.index === current)?.box, size);
   const stroke = Math.max(2, Math.min(size.width, size.height) / 220);
   const font = Math.max(12, Math.min(size.width, size.height) / 28);
   return (
@@ -128,14 +125,6 @@ export function RoughOverview({
       className={className}
     >
       <image href={url} x={0} y={0} width={size.width} height={size.height} />
-      {focus && (
-        <path
-          fill="white"
-          opacity=".63"
-          fillRule="evenodd"
-          d={`M0 0H${size.width}V${size.height}H0Z M${focus.x} ${focus.y}h${focus.width}v${focus.height}h-${focus.width}Z`}
-        />
-      )}
       {people.map((person) => {
         const rect = cropRect(person.box, size);
         if (!rect) return null;
@@ -163,63 +152,39 @@ export function RoughOverview({
             }
             className={cn(onPick && "cursor-pointer focus:outline-none")}
           >
-            {focusMode ? (
-              <>
-                <rect {...rect} fill="transparent" />
-                {on && (
-                  <path
-                    stroke="var(--brand-coral)"
-                    strokeWidth={stroke}
-                    fill="none"
-                    d={[0, 1]
-                      .flatMap((x) =>
-                        [0, 1].map((y) => {
-                          const len = Math.min(rect.width, rect.height, font) * 0.95;
-                          const dx = x ? -len : len;
-                          return `M${rect.x + x * rect.width + dx} ${rect.y + y * rect.height}h${-dx}v${y ? -len : len}`;
-                        }),
-                      )
-                      .join(" ")}
-                  />
-                )}
-              </>
-            ) : (
-              <>
-                <rect
-                  x={rect.x}
-                  y={rect.y}
-                  width={rect.width}
-                  height={rect.height}
-                  style={{
-                    fill: on
-                      ? "rgba(255,107,87,0.08)"
-                      : off
-                        ? "rgba(0,0,0,0.12)"
-                        : "rgba(142,216,232,0.08)",
-                    stroke: color,
-                  }}
-                  strokeWidth={on ? stroke * 1.5 : stroke}
-                  strokeDasharray={off ? `${stroke * 3} ${stroke * 2}` : undefined}
-                />
-                <rect
-                  x={rect.x}
-                  y={rect.y}
-                  width={font * 1.6}
-                  height={font * 1.3}
-                  style={{ fill: color }}
-                />
-                <text
-                  x={rect.x + font * 0.8}
-                  y={rect.y + font * 0.98}
-                  textAnchor="middle"
-                  fontSize={font}
-                  fontWeight={700}
-                  style={{ fill: on || off ? "#fff" : "var(--brand-ink)" }}
-                >
-                  {person.index + 1}
-                </text>
-              </>
-            )}
+            <rect
+              x={rect.x}
+              y={rect.y}
+              width={rect.width}
+              height={rect.height}
+              style={{
+                fill: on
+                  ? "rgba(255,107,87,0.08)"
+                  : off
+                    ? "rgba(0,0,0,0.12)"
+                    : "rgba(142,216,232,0.08)",
+                stroke: color,
+              }}
+              strokeWidth={on ? stroke * 1.5 : stroke}
+              strokeDasharray={off ? `${stroke * 3} ${stroke * 2}` : undefined}
+            />
+            <rect
+              x={rect.x}
+              y={rect.y}
+              width={font * 1.6}
+              height={font * 1.3}
+              style={{ fill: color }}
+            />
+            <text
+              x={rect.x + font * 0.8}
+              y={rect.y + font * 0.98}
+              textAnchor="middle"
+              fontSize={font}
+              fontWeight={700}
+              style={{ fill: on || off ? "#fff" : "var(--brand-ink)" }}
+            >
+              {person.index + 1}
+            </text>
           </g>
         );
       })}

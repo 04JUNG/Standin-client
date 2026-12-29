@@ -116,6 +116,7 @@ type BffAnalysisResult = {
     outputScope?: unknown;
     candidateShortfallReason?: string | null;
     box: number[] | null;
+    skeleton?: unknown;
     tags: Record<string, string>;
     candidates: BffCandidate[];
     // 스켈레톤 품질 신호. 구 BFF 응답에는 없으므로 전부 optional로 받는다.
@@ -365,6 +366,31 @@ export function readPersonBox(value: unknown): PersonBox | null {
   return x2 > x1 && y2 > y1 ? [x1, y1, x2, y2] : null;
 }
 
+/** BFF의 원본 픽셀 좌표만 사용한다. 낮은 점수나 잘못된 부가 정보는 무시한다. */
+function readFacePoints(raw: unknown): PersonResult["facePoints"] {
+  if (!raw || typeof raw !== "object") return;
+  const { schemaVersion, keypoints, scores } = raw as Record<string, unknown>;
+  if (
+    schemaVersion !== "coco17-v1" ||
+    !Array.isArray(keypoints) ||
+    keypoints.length !== 17 ||
+    !Array.isArray(scores) ||
+    scores.length !== 17
+  )
+    return;
+  const points = keypoints
+    .slice(0, 5)
+    .filter(
+      (p, i): p is [number, number] =>
+        Array.isArray(p) &&
+        p.length === 2 &&
+        p.every(Number.isFinite) &&
+        Number.isFinite(scores[i]) &&
+        scores[i] >= 0.35,
+    );
+  return points.length >= 2 ? points : undefined;
+}
+
 export async function toAnalysisResult(
   raw: BffAnalysisResult,
   signal: AbortSignal,
@@ -413,6 +439,10 @@ export async function toAnalysisResult(
         outputScope: readOutputScope(person.outputScope),
         candidateShortfallReason: person.candidateShortfallReason ?? null,
         box: readPersonBox(person.box),
+        facePoints:
+          !semantic && (person.skeletonState === "valid" || person.skeletonState === "partial")
+            ? readFacePoints(person.skeleton)
+            : undefined,
         candidates,
         confidence,
         skeletonState: narrow(SKELETON_STATE, person.skeletonState, "invalid"),

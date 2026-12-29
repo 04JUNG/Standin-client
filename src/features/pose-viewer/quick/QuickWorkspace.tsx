@@ -77,6 +77,7 @@ export function QuickWorkspace(props: Props) {
 
   return (
     <div ref={root} className={"sq-workspace" + (props.compact ? " sq-bar" : "")} aria-busy={busy}>
+      <Original analysis={analysis} active={person.index} pick={pick} compact={props.compact} />
       <PersonEditor key={person.index} {...props} person={person} pick={pick} />
     </div>
   );
@@ -422,9 +423,7 @@ function PersonEditor({
           apply={applyBody}
           preview={bodyPreview}
         />
-      ) : (
-        <Original analysis={analysis} active={index} pick={pick} />
-      )}
+      ) : null}
       <section className="sq-viewer" {...tourAnchor("jobs.candidates")}>
         {!compact && personLabel}
         {eligible ? (

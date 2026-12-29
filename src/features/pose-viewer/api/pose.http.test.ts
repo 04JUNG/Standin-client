@@ -17,6 +17,40 @@ function jsonResponse(body: unknown, status = 200): Response {
 }
 
 describe("poseHttp", () => {
+  it("retains only reliable original face coordinates on each indexed result", async () => {
+    const skeleton = {
+      schemaVersion: "coco17-v1",
+      keypoints: Array.from({ length: 17 }, (_, i) => [i + 20, 32]),
+      scores: [1.08, 0.1, 0.8, 0, 0, ...Array(12).fill(1)],
+    };
+    const person = { tags: {}, candidates: [], skeletonState: "partial", skeleton };
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({
+        jobId: "job_faces",
+        notes: [],
+        candidatesByPerson: [
+          { ...person, personIndex: 4 },
+          { ...person, personIndex: 2, skeletonState: "suspect" },
+          { ...person, personIndex: 8, skeleton: { ...skeleton, scores: [1] } },
+          { ...person, personIndex: 9, skeleton: null },
+        ],
+      }),
+    );
+    const result = await poseHttp.loadResult({ jobId: "job_faces" });
+    expect(result.people.map((p) => [p.index, p.facePoints])).toEqual([
+      [
+        4,
+        [
+          [20, 32],
+          [22, 32],
+        ],
+      ],
+      [2, undefined],
+      [8, undefined],
+      [9, undefined],
+    ]);
+  });
+
   it.each([true, false])(
     "accepts optional progress (%s) and completes without an animation delay",
     async (valid) => {

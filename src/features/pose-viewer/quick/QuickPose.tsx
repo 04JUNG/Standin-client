@@ -1,5 +1,6 @@
 import { useRef } from "react";
-import { Check, Mouse } from "lucide-react";
+import { Check } from "lucide-react";
+import { FocusedRough } from "./FocusedRough";
 import { tourAnchor } from "@/shared/lib/tourAnchor";
 import { useRevealSelection } from "@/shared/hooks/useRevealSelection";
 import {
@@ -17,10 +18,12 @@ import type { Analysis } from "./QuickWorkspace";
 export function Original({
   analysis,
   active,
+  compact,
   pick,
 }: {
   analysis: Analysis;
   active: number;
+  compact?: boolean;
   pick: (index: number) => void;
 }) {
   const { roughUrl, people, excludedPeople, selectedByPerson } = analysis;
@@ -54,23 +57,31 @@ export function Original({
         swiped.current = false;
       }}
     >
-      <div className="sq-line">
-        <h2>원본</h2>
-        {many && (
-          <span>
-            <Mouse size={15} /> 휠로 인물 전환
-          </span>
-        )}
-      </div>
-      <RoughOverview
-        url={roughUrl!}
-        people={people}
-        current={active}
-        onPick={pick}
-        excluded={excludedPeople}
-        focusMode={many}
-        className="sq-rough"
-      />
+      {many ? (
+        <FocusedRough
+          key={roughUrl}
+          url={roughUrl!}
+          people={people}
+          current={active}
+          onPick={pick}
+          excluded={excludedPeople}
+          compact={compact}
+        />
+      ) : (
+        <>
+          <div className="sq-line">
+            <h2>원본</h2>
+          </div>
+          <RoughOverview
+            url={roughUrl!}
+            people={people}
+            current={active}
+            onPick={pick}
+            excluded={excludedPeople}
+            className="sq-rough"
+          />
+        </>
+      )}
       {many && (
         <div ref={row} className="sq-numbers">
           {people.map(({ index, candidates }) => {
