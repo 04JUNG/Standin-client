@@ -51,7 +51,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
     stage: 3,
     anchors: ["jobs.body"],
     title: "체형 바꾸기",
-    body: "카드를 고르거나 수치를 조절하면 현재 인물에 적용돼요. ‘포즈’를 누르면 후보로 돌아가요.",
+    body: "현재 체형은 이름과 색으로 표시돼요. 더보기에서 전체 체형을 고르고 상세 편집에서 수치를 조절하세요.",
     match: (ctx) => isJob(ctx.pathname) && ctx.hasAnchor("jobs.body"),
   },
   {
@@ -59,7 +59,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
     stage: 3,
     anchors: ["jobs.confirm"],
     title: "포즈를 다 골랐어요",
-    body: "‘이 포즈 사용하기’를 누르면 저장할 모습을 확인할 수 있어요. 다른 후보를 눌러 선택을 바꿔도 돼요.",
+    body: "확인 화면에서 저장할 모습을 살펴보세요. 여기서 손 모양이나 체형을 먼저 바꿔도 돼요.",
     match: (ctx) => isJob(ctx.pathname) && ctx.isAnchorEnabled("jobs.confirm"),
   },
   {
@@ -67,7 +67,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
     stage: 3,
     anchors: ["jobs.switcher", "jobs.candidates"],
     title: "인물별 포즈 고르기",
-    body: "위쪽 인물 번호에서 휠을 돌려 인물을 바꾸고 포즈를 하나씩 고르세요. 저장하지 않을 인물은 아래 목록에서 꺼 주세요.",
+    body: "휠을 돌리거나 원본의 인물을 눌러 전환하세요. 저장하지 않을 인물은 체크를 해제하세요.",
     match: (ctx) => isJob(ctx.pathname) && ctx.hasAnchor("jobs.switcher"),
   },
   {
@@ -75,7 +75,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
     stage: 3,
     anchors: ["jobs.candidates"],
     title: "포즈 고르기",
-    body: "원하는 포즈 이미지를 누르세요. ‘체형 더보기’가 있으면 인물의 체형도 바꿀 수 있어요.",
+    body: "원하는 포즈를 고르세요. 손 이름에 커서를 올리면 확대되고, 누르면 손 모양을 바꿀 수 있어요.",
     match: (ctx) => isJob(ctx.pathname) && ctx.hasAnchor("jobs.candidates"),
   },
   {

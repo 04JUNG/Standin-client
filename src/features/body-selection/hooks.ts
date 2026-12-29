@@ -144,13 +144,14 @@ export function useBodyControls(
   job: string,
   person: Pick<PersonResult, "index">,
   selection?: BodySelection,
+  enabled = true,
 ) {
   const owner = useBodyOwner(),
     qc = useQueryClient();
   const options = useQuery({
     queryKey: [...bodyKeys.person(owner, job, person.index), "options"],
     queryFn: ({ signal }) => getOptions(job, person.index, signal),
-    enabled: !!owner,
+    enabled: enabled && !!owner,
     retry: false,
   });
   const mutation = useMutation({

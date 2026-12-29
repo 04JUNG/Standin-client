@@ -302,10 +302,7 @@ export function useSaveFlow(jobId: string | undefined) {
       (analysis?.source !== "semantic" &&
         outcome?.jobId === analysis?.jobId &&
         outcome?.candidateId === id &&
-        !!outcome.release) ||
-      !!selectedSkin(selectionState.skinByPerson[index] ?? "default") ||
-      (selectionState.outlineByPerson[index] ?? 0) > 0 ||
-      selectionState.outlineEditingByPerson[index]
+        !!outcome.release)
     );
   });
   const isSceneExport =

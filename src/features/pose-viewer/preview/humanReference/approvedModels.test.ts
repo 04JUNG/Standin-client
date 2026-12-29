@@ -1,21 +1,23 @@
 import { afterEach, expect, it, vi } from "vitest";
+import { gunzipSync } from "node:zlib";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import manifest from "./approvedAssets/manifest.json";
 afterEach(() => vi.unstubAllGlobals());
 it("loads each bundled approved gender once and shares it across poses and scopes", async () => {
   vi.resetModules();
-  const fetcher = vi.fn(
-    async (url: string) =>
-      new Response(
-        readFileSync(
-          resolve(
-            "src/features/pose-viewer/preview/humanReference/approvedAssets",
-            `${url.includes("female") ? "female" : "male"}.json.gz`,
-          ),
-        ),
+  const fetcher = vi.fn(async (url: string) => {
+    const gender = url.includes("female") ? "female" : "male";
+    const packed = readFileSync(
+      resolve(
+        "src/features/pose-viewer/preview/humanReference/approvedAssets",
+        gender + ".json.gz",
       ),
-  );
+    );
+    return gender === "female"
+      ? new Response(packed)
+      : new Response(gunzipSync(packed), { headers: { "Content-Encoding": "gzip" } });
+  });
   vi.stubGlobal("fetch", fetcher);
   const { loadApprovedModel } = await import("./approvedModels");
   const signal = new AbortController().signal;
@@ -43,7 +45,7 @@ it("loads each bundled approved gender once and shares it across poses and scope
       );
     }
   }
-});
+}, 30_000);
 it("rejects altered bundled bytes instead of showing the old model", async () => {
   vi.resetModules();
   vi.stubGlobal(

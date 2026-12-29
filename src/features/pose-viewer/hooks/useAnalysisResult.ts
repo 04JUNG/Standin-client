@@ -195,6 +195,11 @@ export function useAnalysisResult(jobId: string | undefined, resultsVisible = fa
   const selectedCount = includedPeople.length - pendingPeople.length;
   const isSavingScope = useIsMutating({ mutationKey: ["output-scope", query.data?.jobId] }) > 0;
   const bodies = useBodies(query.data, excludedPeople);
+  const savingHands =
+    useIsMutating({
+      mutationKey: ["hand-change"],
+      predicate: (m) => m.options.mutationKey?.[2] === query.data?.jobId,
+    }) > 0;
   const releaseReady = includedPeople.every((p) =>
     canRelease(p.candidates.find((c) => c.id === selectedByPerson[p.index])),
   );
@@ -202,6 +207,7 @@ export function useAnalysisResult(jobId: string | undefined, resultsVisible = fa
     releaseReady &&
     bodies.ready &&
     !isSavingScope &&
+    !savingHands &&
     includedPeople.length > 0 &&
     pendingPeople.length === 0;
   /** 확정 요청. 켠 인물의 선택만 싣는다(서버는 이 목록으로 확정 집합을 대체한다). */

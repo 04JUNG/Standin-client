@@ -1,3 +1,5 @@
+import { useQuickMode } from "@/features/pose-viewer/quick/useQuickMode";
+import { QuickWorkspace } from "@/features/pose-viewer/quick/QuickWorkspace";
 import { journeyExit } from "@/features/analytics/featureJourney";
 import { useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
@@ -28,6 +30,7 @@ export function BarCandidatesPage() {
   const [isConfirming, setIsConfirming] = useState(false);
   const [confirmError, setConfirmError] = useState<string | null>(null);
   const analysis = useAnalysisResult(jobId ?? undefined, true);
+  const mode = useQuickMode(analysis);
   const {
     data,
     bodies,
@@ -136,15 +139,18 @@ export function BarCandidatesPage() {
 
   return (
     <BarShell
+      headerRight={mode.actions}
       title={
-        isPending
-          ? "포즈 검색 중"
-          : semantic
-            ? "문장 검색 결과"
-            : `포즈 후보 ${selectedCount}/${includedPeople.length}`
+        mode.quick
+          ? "Standin"
+          : isPending
+            ? "포즈 검색 중"
+            : semantic
+              ? "문장 검색 결과"
+              : `포즈 후보 ${selectedCount}/${includedPeople.length}`
       }
-      preferredWidth={isPending || isError ? 360 : resultWidth}
-      footer={footer}
+      preferredWidth={mode.quick ? 680 : isPending || isError ? 360 : resultWidth}
+      footer={mode.quick ? undefined : footer}
     >
       <AnalysisResultsTransition
         key={jobId}
@@ -166,44 +172,59 @@ export function BarCandidatesPage() {
           </div>
         )}
       >
-        <div data-semantic-results={semantic || undefined} className="flex flex-col gap-2 p-2">
-          {isError && (
-            <div className="flex flex-col items-center justify-center gap-2 px-3 py-3 text-center">
-              <p className="text-[12px] text-text-secondary">{analysisFailure(error).message}</p>
-              {analysisFailure(error).retryable && (
-                <Button
-                  size="md"
-                  onClick={() => {
-                    retryAnalysis(() => navigate("/bar/progress", { replace: true }));
-                  }}
-                >
-                  다시 시도
-                </Button>
-              )}
-            </div>
-          )}
-          {!isPending && !isError && data && (
-            <>
-              {semantic && (
-                <div className="sticky top-0 z-10 border-b border-border bg-surface-0 p-2">
-                  <SemanticSearchBar
-                    resultKey={data.jobId}
-                    initialQuery={data.semantic?.query ?? ""}
-                    surface="bar"
+        {mode.quick ? (
+          <QuickWorkspace
+            jobId={jobId}
+            compact
+            analysis={analysis}
+            header={mode.header}
+            busy={isConfirming}
+            error={confirmError}
+            details={() => {
+              mode.setDetails(true);
+            }}
+            confirm={confirmAndContinue}
+          />
+        ) : (
+          <div data-semantic-results={semantic || undefined} className="flex flex-col gap-2 p-2">
+            {isError && (
+              <div className="flex flex-col items-center justify-center gap-2 px-3 py-3 text-center">
+                <p className="text-[12px] text-text-secondary">{analysisFailure(error).message}</p>
+                {analysisFailure(error).retryable && (
+                  <Button
+                    size="md"
+                    onClick={() => {
+                      retryAnalysis(() => navigate("/bar/progress", { replace: true }));
+                    }}
+                  >
+                    다시 시도
+                  </Button>
+                )}
+              </div>
+            )}
+            {!isPending && !isError && data && (
+              <>
+                {semantic && (
+                  <div className="sticky top-0 z-10 border-b border-border bg-surface-0 p-2">
+                    <SemanticSearchBar
+                      resultKey={data.jobId}
+                      initialQuery={data.semantic?.query ?? ""}
+                      surface="bar"
+                    />
+                  </div>
+                )}
+                {people.map((person) => (
+                  <BarPersonCandidates
+                    key={`${data.jobId}:${person.index}`}
+                    person={person}
+                    analysis={analysis}
+                    onPickPerson={scrollToPerson}
                   />
-                </div>
-              )}
-              {people.map((person) => (
-                <BarPersonCandidates
-                  key={`${data.jobId}:${person.index}`}
-                  person={person}
-                  analysis={analysis}
-                  onPickPerson={scrollToPerson}
-                />
-              ))}
-            </>
-          )}
-        </div>
+                ))}
+              </>
+            )}
+          </div>
+        )}
       </AnalysisResultsTransition>
     </BarShell>
   );

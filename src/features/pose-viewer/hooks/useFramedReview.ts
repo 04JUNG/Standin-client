@@ -146,19 +146,11 @@ export function useFramedReview(jobId: string | undefined) {
     review.data?.capabilities.fbxExport === true &&
     (bodyMode || review.data.capabilities.outputScopeCropping === true);
   const generatedSelected = review.items.some((i) => i.candidate.source === "generation");
-  const appearanceSelected = review.items.some(
-    ({ personIndex }) =>
-      !!selectedSkin(skins?.[personIndex] ?? "default") ||
-      (outlines?.[personIndex] ?? 0) > 0 ||
-      outlineEditing?.[personIndex],
-  );
   const fbxOnlyReason = releaseMode
     ? "이 보정 포즈는 FBX로만 저장할 수 있어요."
     : generatedSelected
       ? "새로 만든 포즈는 FBX로만 저장할 수 있어요."
-      : appearanceSelected
-        ? "스킨이나 외곽선을 적용한 포즈는 FBX로만 저장할 수 있어요."
-        : undefined;
+      : undefined;
   const requiresFbx = format !== "fbx" && !!fbxOnlyReason;
   const generatedReviewUnavailable =
     generatedSelected && (!supportsFbx || (format === "fbx" && !enabled && !interactiveEnabled));

@@ -1,3 +1,5 @@
+import { useQuickMode } from "@/features/pose-viewer/quick/useQuickMode";
+import { QuickWorkspace } from "@/features/pose-viewer/quick/QuickWorkspace";
 import { CandidatePreviewProvider } from "../components/CandidatePreviewContext";
 import "./selectionWorkspace.css";
 import { SelectionPreview } from "../components/SelectionPreview";
@@ -66,6 +68,8 @@ export function PoseViewerPage() {
   }, [jobId, setJobId]);
 
   // 조회·파생은 바 모드와 공유한다(뷰만 다르다).
+  const analysis = useAnalysisResult(jobId, true);
+  const mode = useQuickMode(analysis);
   const {
     data,
     bodies,
@@ -88,7 +92,7 @@ export function PoseViewerPage() {
     allSelected,
     confirmedSelections,
     selectCandidate,
-  } = useAnalysisResult(jobId, true);
+  } = analysis;
 
   const telemetryJob = data?.jobId;
   const people = data?.people ?? [];
@@ -329,6 +333,7 @@ export function PoseViewerPage() {
     continuity.beforeSwitch(index);
     // 후보가 없어 체형을 표시하지 못하는 인물도 보기 모드는 기억한다.
     panel.setOpenForPerson(index, panel.open);
+    usePoseSelectionStore.getState().setQuick({ index });
     setActiveIndex(index);
   };
   const progressText =
@@ -344,240 +349,264 @@ export function PoseViewerPage() {
   const prevPerson = activeAt > 0 ? people[activeAt - 1] : undefined;
 
   return (
-    <AppShell title="포즈 후보">
+    <AppShell
+      title={mode.quick ? "포즈 선택" : "포즈 후보"}
+      focusMode={mode.quick}
+      headerRight={bodyEditing ? null : mode.actions}
+    >
       <AnalysisResultsTransition
         key={jobId}
         jobKey={jobId}
         pending={false}
         ready
         enabled={!restoreOnly}
-        fill={largePreviewEnabled}
+        fill={mode.quick || largePreviewEnabled}
         progress={analysisProgress}
         renderPending={renderPending}
       >
-        <div
-          className={largePreviewEnabled ? "selection-workspace" : "flex min-h-full flex-col gap-3"}
-        >
-          <div className={largePreviewEnabled ? "selection-split" : undefined}>
-            <div
-              ref={continuity.contentRef}
-              className={cn(
-                "[overflow-anchor:none]",
-                largePreviewEnabled ? "selection-list" : "flex flex-col gap-3",
-              )}
-            >
-              {restoreOnly && (
-                <div className="flex items-start gap-2 rounded-xl border border-brand-sky/40 bg-brand-sky/10 p-3">
-                  <Info className="mt-0.5 h-4 w-4 shrink-0 text-brand-sky" aria-hidden />
-                  <p className="text-[13px] text-text-primary">
-                    이전 분석 결과입니다. 다른 후보를 고르면 포즈 파일을 다시 저장할 수 있습니다.
-                  </p>
-                </div>
-              )}
-
-              {/* 원본: 인물 상자를 함께 그린다. 상자를 누르면 그 인물이 펼쳐진다. */}
+        {mode.quick ? (
+          <QuickWorkspace
+            jobId={jobId}
+            analysis={analysis}
+            header={mode.header}
+            busy={isConfirming}
+            error={confirmError}
+            details={() => {
+              setActiveIndex(usePoseSelectionStore.getState().quick.index ?? null);
+              mode.setDetails(true);
+            }}
+            confirm={confirmAndContinue}
+          />
+        ) : (
+          <div
+            className={
+              largePreviewEnabled ? "selection-workspace" : "flex min-h-full flex-col gap-3"
+            }
+          >
+            <div className={largePreviewEnabled ? "selection-split" : undefined}>
               <div
+                ref={continuity.contentRef}
                 className={cn(
-                  "flex shrink-0 items-center gap-3 rounded-xl border border-border bg-surface-0 p-3",
-                  people.length > 1 && "sticky top-0 z-20",
+                  "[overflow-anchor:none]",
+                  largePreviewEnabled ? "selection-list" : "flex flex-col gap-3",
                 )}
               >
+                {restoreOnly && (
+                  <div className="flex items-start gap-2 rounded-xl border border-brand-sky/40 bg-brand-sky/10 p-3">
+                    <Info className="mt-0.5 h-4 w-4 shrink-0 text-brand-sky" aria-hidden />
+                    <p className="text-[13px] text-text-primary">
+                      이전 분석 결과입니다. 다른 후보를 고르면 포즈 파일을 다시 저장할 수 있습니다.
+                    </p>
+                  </div>
+                )}
+
+                {/* 원본: 인물 상자를 함께 그린다. 상자를 누르면 그 인물이 펼쳐진다. */}
                 <div
                   className={cn(
-                    "flex shrink-0 items-center justify-center overflow-hidden rounded-lg border border-surface-2 bg-white",
-                    people.length > 1 ? "h-[72px] w-[104px]" : "h-[90px] w-[132px]",
+                    "flex shrink-0 items-center gap-3 rounded-xl border border-border bg-surface-0 p-3",
+                    people.length > 1 && "sticky top-0 z-20",
                   )}
                 >
-                  {roughUrl ? (
-                    <RoughOverview
-                      url={roughUrl}
+                  <div
+                    className={cn(
+                      "flex shrink-0 items-center justify-center overflow-hidden rounded-lg border border-surface-2 bg-white",
+                      people.length > 1 ? "h-[72px] w-[104px]" : "h-[90px] w-[132px]",
+                    )}
+                  >
+                    {roughUrl ? (
+                      <RoughOverview
+                        url={roughUrl}
+                        people={people}
+                        current={active?.index}
+                        excluded={excludedPeople}
+                        onPick={pick}
+                        className="h-full w-full"
+                      />
+                    ) : (
+                      <p className="p-3 text-center text-[12px] text-text-secondary">
+                        {restoreOnly
+                          ? "이 작업의 원본 이미지가 없거나 보관 기간이 지나 제공되지 않습니다."
+                          : "원본 미리보기가 없습니다."}
+                      </p>
+                    )}
+                  </div>
+                  {people.length > 1 && active ? (
+                    <PersonSwitcher
+                      disabled={bodyEditing}
                       people={people}
-                      current={active?.index}
+                      active={active.index}
+                      selected={selectedByPerson}
                       excluded={excludedPeople}
                       onPick={pick}
-                      className="h-full w-full"
                     />
                   ) : (
-                    <p className="p-3 text-center text-[12px] text-text-secondary">
-                      {restoreOnly
-                        ? "이 작업의 원본 이미지가 없거나 보관 기간이 지나 제공되지 않습니다."
-                        : "원본 미리보기가 없습니다."}
+                    <p className="text-sm text-text-primary">
+                      {active ? "원본과 비교하며 포즈를 골라 주세요." : "인물을 찾지 못했어요."}
                     </p>
                   )}
                 </div>
-                {people.length > 1 && active ? (
-                  <PersonSwitcher
-                    disabled={bodyEditing}
-                    people={people}
-                    active={active.index}
-                    selected={selectedByPerson}
-                    excluded={excludedPeople}
-                    onPick={pick}
-                  />
-                ) : (
-                  <p className="text-sm text-text-primary">
-                    {active ? "원본과 비교하며 포즈를 골라 주세요." : "인물을 찾지 못했어요."}
+
+                {active && (
+                  <CandidatePreviewProvider
+                    job={data.jobId}
+                    person={active}
+                    entry={bodies.entries.find((e) => e.personIndex === active.index)}
+                  >
+                    <ActivePersonCard
+                      key={active.index}
+                      jobId={data.jobId}
+                      person={active}
+                      people={people}
+                      excluded={excludedPeople}
+                      onPick={pick}
+                      persistentPreview={largePreviewEnabled}
+                      roughUrl={roughUrl}
+                      bodiesEnabled={bodies.enabled}
+                      presentationBodyPreviews={data.capabilities.presentationBodyPreviews}
+                      entry={bodies.entries.find((e) => e.personIndex === active.index)}
+                      expanded={expanded}
+                      bodyEditing={bodyEditing}
+                      onBodyEditing={setBodyEditing}
+                      included={!(active.index in excludedPeople)}
+                      onInclude={() => setPersonIncluded(active.index, true)}
+                      selectedId={selectedByPerson[active.index]}
+                      onSelect={(id) => selectCandidate(active.index, id)}
+                      onRerun={onRerun}
+                      modelSelect={
+                        <ModelSelect
+                          variant="compact"
+                          label={`인물 ${active.index + 1}의 모델`}
+                          value={characterByPerson[active.index] ?? jobCharacterId}
+                          onChange={(characterId) => setPersonCharacter(active.index, characterId)}
+                        />
+                      }
+                      characterId={characterByPerson[active.index] ?? jobCharacterId}
+                    />
+                  </CandidatePreviewProvider>
+                )}
+
+                {failedPeople.length > 0 && selectablePeople.length === 0 && (
+                  <p className="flex items-center gap-2 text-[13px] text-brand-coral">
+                    <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />이 장면에서 저장할 수
+                    있는 포즈를 찾지 못했어요. 다른 러프로 다시 시도해 주세요.
                   </p>
                 )}
-              </div>
 
-              {active && (
-                <CandidatePreviewProvider
+                <nav
+                  ref={continuity.indexRef}
+                  aria-label="인물 목록"
+                  className="rounded-xl border border-border bg-surface-0 px-4 py-1.5"
+                >
+                  {people.map((person, i) => (
+                    <PersonIndexRow
+                      key={person.index}
+                      first={i === 0}
+                      jobId={data.jobId}
+                      person={person}
+                      roughUrl={roughUrl}
+                      bodiesEnabled={bodies.enabled}
+                      entry={bodies.entries.find((entry) => entry.personIndex === person.index)}
+                      active={person.index === active?.index}
+                      included={!(person.index in excludedPeople)}
+                      onIncluded={(value) => setPersonIncluded(person.index, value)}
+                      selectedTitle={
+                        person.candidates.find(
+                          (candidate) => candidate.id === selectedByPerson[person.index],
+                        )?.title
+                      }
+                      onOpen={() => pick(person.index)}
+                    />
+                  ))}
+                </nav>
+              </div>
+              {largePreviewEnabled && active && active.fallbackMode !== "hard" && (
+                <SelectionPreview
+                  key={`${previewOwner}:${data.jobId}:${active.index}`}
                   job={data.jobId}
                   person={active}
+                  selectedId={selectedByPerson[active.index]}
                   entry={bodies.entries.find((e) => e.personIndex === active.index)}
-                >
-                  <ActivePersonCard
-                    key={active.index}
-                    jobId={data.jobId}
-                    person={active}
-                    people={people}
-                    excluded={excludedPeople}
-                    onPick={pick}
-                    persistentPreview={largePreviewEnabled}
-                    roughUrl={roughUrl}
-                    bodiesEnabled={bodies.enabled}
-                    presentationBodyPreviews={data.capabilities.presentationBodyPreviews}
-                    entry={bodies.entries.find((e) => e.personIndex === active.index)}
-                    expanded={expanded}
-                    bodyEditing={bodyEditing}
-                    onBodyEditing={setBodyEditing}
-                    included={!(active.index in excludedPeople)}
-                    onInclude={() => setPersonIncluded(active.index, true)}
-                    selectedId={selectedByPerson[active.index]}
-                    onSelect={(id) => selectCandidate(active.index, id)}
-                    onRerun={onRerun}
-                    modelSelect={
-                      <ModelSelect
-                        variant="compact"
-                        label={`인물 ${active.index + 1}의 모델`}
-                        value={characterByPerson[active.index] ?? jobCharacterId}
-                        onChange={(characterId) => setPersonCharacter(active.index, characterId)}
-                      />
-                    }
-                    characterId={characterByPerson[active.index] ?? jobCharacterId}
-                  />
-                </CandidatePreviewProvider>
+                />
               )}
-
-              {failedPeople.length > 0 && selectablePeople.length === 0 && (
-                <p className="flex items-center gap-2 text-[13px] text-brand-coral">
-                  <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />이 장면에서 저장할 수
-                  있는 포즈를 찾지 못했어요. 다른 러프로 다시 시도해 주세요.
-                </p>
-              )}
-
-              <nav
-                ref={continuity.indexRef}
-                aria-label="인물 목록"
-                className="rounded-xl border border-border bg-surface-0 px-4 py-1.5"
-              >
-                {people.map((person, i) => (
-                  <PersonIndexRow
-                    key={person.index}
-                    first={i === 0}
-                    jobId={data.jobId}
-                    person={person}
-                    roughUrl={roughUrl}
-                    bodiesEnabled={bodies.enabled}
-                    entry={bodies.entries.find((entry) => entry.personIndex === person.index)}
-                    active={person.index === active?.index}
-                    included={!(person.index in excludedPeople)}
-                    onIncluded={(value) => setPersonIncluded(person.index, value)}
-                    selectedTitle={
-                      person.candidates.find(
-                        (candidate) => candidate.id === selectedByPerson[person.index],
-                      )?.title
-                    }
-                    onOpen={() => pick(person.index)}
-                  />
-                ))}
-              </nav>
             </div>
-            {largePreviewEnabled && active && active.fallbackMode !== "hard" && (
-              <SelectionPreview
-                key={`${previewOwner}:${data.jobId}:${active.index}`}
-                job={data.jobId}
-                person={active}
-                selectedId={selectedByPerson[active.index]}
-                entry={bodies.entries.find((e) => e.personIndex === active.index)}
-              />
-            )}
-          </div>
-          <div
-            className={
-              largePreviewEnabled
-                ? "selection-footer"
-                : "sticky -bottom-6 z-20 border-t border-border bg-surface-1 py-3"
-            }
-          >
-            <div className="flex items-center justify-between gap-2">
-              {/* "다른 후보 찾기"가 있던 자리다. 서버 rerun이 없어 누르면 "지원하지 않는다"는
+            <div
+              className={
+                largePreviewEnabled
+                  ? "selection-footer"
+                  : "sticky -bottom-6 z-20 border-t border-border bg-surface-1 py-3"
+              }
+            >
+              <div className="flex items-center justify-between gap-2">
+                {/* "다른 후보 찾기"가 있던 자리다. 서버 rerun이 없어 누르면 "지원하지 않는다"는
               안내만 나왔다 — 없는 기능을 버튼으로 보여주지 않는다(CLAUDE.md §10).
               대신 후보가 마음에 들지 않거나 전원 검색 실패일 때 빠져나갈 길을 둔다. */}
-              <div className="flex min-w-0 items-center gap-2">
-                <Button
-                  className="shrink-0"
-                  variant="ghost"
-                  onClick={() => {
-                    journeyExit("pose_selection", "results", "home", telemetryJob);
-                    navigate("/app/home");
-                  }}
-                >
-                  <span className="min-[1100px]:hidden">홈</span>
-                  <span className="hidden min-[1100px]:inline">홈으로 돌아가기</span>
-                </Button>
-                <span className="min-w-0 break-keep text-xs text-text-secondary" aria-live="polite">
-                  {bodyEditing ? "체형을 저장하고 있어요…" : progressText}
-                </span>
+                <div className="flex min-w-0 items-center gap-2">
+                  <Button
+                    className="shrink-0"
+                    variant="ghost"
+                    onClick={() => {
+                      journeyExit("pose_selection", "results", "home", telemetryJob);
+                      navigate("/app/home");
+                    }}
+                  >
+                    <span className="min-[1100px]:hidden">홈</span>
+                    <span className="hidden min-[1100px]:inline">홈으로 돌아가기</span>
+                  </Button>
+                  <span
+                    className="min-w-0 break-keep text-xs text-text-secondary"
+                    aria-live="polite"
+                  >
+                    {bodyEditing ? "체형을 저장하고 있어요…" : progressText}
+                  </span>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  {people.length > 1 && (
+                    <Button
+                      variant="secondary"
+                      size="md"
+                      data-body-prev
+                      disabled={!prevPerson || bodyEditing}
+                      onClick={() => prevPerson && pick(prevPerson.index)}
+                    >
+                      <ChevronLeft className="h-4 w-4" aria-hidden />
+                      이전 인물
+                    </Button>
+                  )}
+                  {nextPending ? (
+                    <Button
+                      data-body-next
+                      disabled={bodyEditing}
+                      size="lg"
+                      onClick={() => pick(nextPending.index)}
+                    >
+                      다음 인물로 · 인물 {nextPending.index + 1}
+                    </Button>
+                  ) : (
+                    <Button
+                      data-body-next
+                      {...tourAnchor("jobs.confirm")}
+                      size="lg"
+                      disabled={!allSelected || isConfirming || bodyEditing}
+                      loading={isConfirming}
+                      onClick={() => void confirmAndContinue()}
+                    >
+                      이 포즈 사용하기 ({selectedCount}/{includedPeople.length})
+                      <ShortcutKey
+                        accelerator={resolveAccelerator("poseViewer.confirm", bindings)!}
+                        className="ml-1"
+                      />
+                    </Button>
+                  )}
+                </div>
               </div>
-              <div className="flex shrink-0 items-center gap-2">
-                {people.length > 1 && (
-                  <Button
-                    variant="secondary"
-                    size="md"
-                    data-body-prev
-                    disabled={!prevPerson || bodyEditing}
-                    onClick={() => prevPerson && pick(prevPerson.index)}
-                  >
-                    <ChevronLeft className="h-4 w-4" aria-hidden />
-                    이전 인물
-                  </Button>
-                )}
-                {nextPending ? (
-                  <Button
-                    data-body-next
-                    disabled={bodyEditing}
-                    size="lg"
-                    onClick={() => pick(nextPending.index)}
-                  >
-                    다음 인물로 · 인물 {nextPending.index + 1}
-                  </Button>
-                ) : (
-                  <Button
-                    data-body-next
-                    {...tourAnchor("jobs.confirm")}
-                    size="lg"
-                    disabled={!allSelected || isConfirming || bodyEditing}
-                    loading={isConfirming}
-                    onClick={() => void confirmAndContinue()}
-                  >
-                    이 포즈 사용하기 ({selectedCount}/{includedPeople.length})
-                    <ShortcutKey
-                      accelerator={resolveAccelerator("poseViewer.confirm", bindings)!}
-                      className="ml-1"
-                    />
-                  </Button>
-                )}
-              </div>
+              {confirmError && (
+                <p role="alert" className="mt-2 text-[12px] text-brand-coral">
+                  {confirmError}
+                </p>
+              )}
             </div>
-            {confirmError && (
-              <p role="alert" className="mt-2 text-[12px] text-brand-coral">
-                {confirmError}
-              </p>
-            )}
           </div>
-        </div>
+        )}
       </AnalysisResultsTransition>
     </AppShell>
   );

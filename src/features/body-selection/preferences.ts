@@ -10,11 +10,11 @@ import { useBodyOwner } from "./hooks";
 import type { BodyCard, BodyPreferences, ShapeSpec } from "./contract";
 import { sameShape } from "./shapeValues";
 
-export function useBodyPreferences() {
+export function useBodyPreferences(enabled = true) {
   const owner = useBodyOwner();
   const qc = useQueryClient();
   useEffect(() => {
-    if (!owner || !isTauri()) return;
+    if (!enabled || !owner || !isTauri()) return;
     let disposed = false;
     let stop: (() => void) | undefined;
     void listen<{ owner: string; revision: number }>("body-preferences-changed", ({ payload }) => {
@@ -36,11 +36,11 @@ export function useBodyPreferences() {
       disposed = true;
       stop?.();
     };
-  }, [owner, qc]);
+  }, [enabled, owner, qc]);
   return useQuery({
     queryKey: bodyKeys.preferences(owner),
     queryFn: ({ signal }) => getPreferences(signal),
-    enabled: !!owner,
+    enabled: enabled && !!owner,
     retry: false,
   });
 }

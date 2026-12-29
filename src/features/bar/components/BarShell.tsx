@@ -15,6 +15,7 @@ type BarShellProps = {
   title?: string;
   /** 접기 버튼을 숨긴다(이미 접힌 상태). */
   hideCollapse?: boolean;
+  headerRight?: ReactNode;
   footer?: ReactNode;
   preferredWidth?: number;
   children: ReactNode;
@@ -26,7 +27,14 @@ type BarShellProps = {
  * 점 아이콘·제목·빈 영역의 mousedown을 네이티브 드래그로 전달한다.
  * 창 제어 버튼은 핸들 밖에 두어 클릭과 창 이동을 분리한다.
  */
-export function BarShell({ title, hideCollapse, children, footer, preferredWidth }: BarShellProps) {
+export function BarShell({
+  title,
+  hideCollapse,
+  children,
+  footer,
+  headerRight,
+  preferredWidth,
+}: BarShellProps) {
   const navigate = useNavigate();
   const { pathname, state: routeState } = useLocation();
   const jobId = usePoseSelectionStore((s) => s.jobId);
@@ -109,6 +117,7 @@ export function BarShell({ title, hideCollapse, children, footer, preferredWidth
         </div>
 
         {/* 전역 단축키가 죽어 있으면 바에서도 알린다. 바는 폭이 좁아 아이콘만 둔다. */}
+        {headerRight}
         <GlobalShortcutIndicator />
 
         {!hideCollapse && (
