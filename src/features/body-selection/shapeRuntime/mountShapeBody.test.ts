@@ -35,6 +35,13 @@ describe("shape preview rotation", () => {
       },
     );
     const canvas = document.createElement("canvas");
+    Object.defineProperties(canvas, {
+      clientWidth: { value: 400 },
+      clientHeight: { value: 400 },
+    });
+    spies.evaluate.mockImplementationOnce((_runtime, _controls, positions: Float32Array) => {
+      positions.set([-1.13, 0, 1.4, 1.13, 0, 1.4, 0, 0, 1.95]);
+    });
     const view = mountShapeBody(
       canvas,
       {
@@ -48,6 +55,9 @@ describe("shape preview rotation", () => {
     expect(spies.evaluate).toHaveBeenCalledTimes(1);
     view.setRotation(Math.PI * 2);
     const scene = spies.render.mock.calls.at(-1)![0] as import("three").Scene;
+    const camera = spies.render.mock.calls.at(-1)![1] as import("three").OrthographicCamera;
+    expect(camera.right).toBeGreaterThan(1.13);
+    expect(camera.left).toBeLessThan(-1.13);
     expect(scene.children[0]!.rotation.y).toBe(Math.PI * 2);
     expect(spies.evaluate).toHaveBeenCalledTimes(1);
     view.update({ height: 1.9 }, "BASE");

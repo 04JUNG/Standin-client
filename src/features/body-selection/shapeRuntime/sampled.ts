@@ -1,5 +1,63 @@
 import type { SampledRuntime } from "./format";
 import type { BlenderControls } from "./common";
+import { Vector3 } from "three";
+
+const neutralNormals = new WeakMap<SampledRuntime, Float64Array>();
+
+/**
+ * 표본 합성에서 뒤집힌 얇은 삼각형만 고친다. 기준 법선에 투영한 면적의
+ * 기울기를 따라 세 점을 이동하므로 키·팔다리 길이에 의한 병진과 면 중심은
+ * 유지된다. 원래 위치로 되돌리면 길게 늘린 팔에 돌기가 생길 수 있다.
+ */
+export function repairSampledFaces(runtime: SampledRuntime, out: Float32Array) {
+  const { faces, mean } = runtime;
+  const a = new Vector3(),
+    ab = new Vector3(),
+    ac = new Vector3(),
+    normal = new Vector3();
+  let normals = neutralNormals.get(runtime);
+  if (!normals) {
+    normals = new Float64Array(faces.length);
+    for (let i = 0; i < faces.length; i += 3) {
+      a.fromArray(mean, 3 * faces[i]!);
+      ab.fromArray(mean, 3 * faces[i + 1]!).sub(a);
+      ac.fromArray(mean, 3 * faces[i + 2]!).sub(a);
+      ab.cross(ac).toArray(normals, i);
+    }
+    neutralNormals.set(runtime, normals);
+  }
+  const cross = new Vector3(),
+    da = new Vector3(),
+    db = new Vector3(),
+    dc = new Vector3();
+  // 한 면을 복구하면서 인접 면의 방향이 바뀔 수 있다.
+  for (let pass = 0; pass < 8; pass++) {
+    let changed = false;
+    for (let i = 0; i < faces.length; i += 3) {
+      const ia = 3 * faces[i]!,
+        ib = 3 * faces[i + 1]!,
+        ic = 3 * faces[i + 2]!;
+      a.fromArray(out, ia);
+      ab.fromArray(out, ib).sub(a);
+      ac.fromArray(out, ic).sub(a);
+      normal.fromArray(normals, i);
+      const area = cross.crossVectors(ab, ac).dot(normal);
+      const rest = normal.lengthSq();
+      if (area >= 0.02 * rest) continue;
+      db.crossVectors(ac, normal);
+      dc.crossVectors(normal, ab);
+      da.addVectors(db, dc).negate();
+      const norm = da.lengthSq() + db.lengthSq() + dc.lengthSq();
+      if (!norm) continue;
+      const step = (0.05 * rest - area) / norm;
+      ab.add(a).addScaledVector(db, step).toArray(out, ib);
+      ac.add(a).addScaledVector(dc, step).toArray(out, ic);
+      a.addScaledVector(da, step).toArray(out, ia);
+      changed = true;
+    }
+    if (!changed) break;
+  }
+}
 
 /** 오름차순 격자에서 x가 든 구간과 그 안의 비율(양 끝 밖은 끝 구간에 고정). */
 function locate(grid: number[], x: number): [number, number] {
@@ -102,5 +160,6 @@ export function evaluateSampled(
     for (let i = 0; i < n; i++) acc[i] += s * basis[o + i]!;
   }
   for (let i = 0; i < n; i++) out[i] = acc[i]!;
+  if (header.guardFolds) repairSampledFaces(runtime, out);
   return out;
 }

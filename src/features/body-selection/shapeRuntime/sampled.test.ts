@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import fixture from "./__fixtures__/mini-sampled.json";
 import { parseShapeRuntime, type AnyShapeRuntime, type SampledRuntime } from "./format";
 import { evaluateShape, resolveControls } from "./evaluate";
-import { modelWeights } from "./sampled";
+import { modelWeights, repairSampledFaces } from "./sampled";
 import { matchesCatalog, supportedRuntime, type ShapeRuntimeRef } from "./load";
 
 /**
@@ -23,6 +23,20 @@ async function load(): Promise<SampledRuntime> {
 }
 
 describe("standin-shape-runtime.v2 (표본)", () => {
+  it("repairs an inverted triangle without moving a stretched limb back toward its rest position", () => {
+    const mean = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 2]);
+    const mesh = { mean, faces: new Uint16Array([0, 1, 2]) } as SampledRuntime;
+    const body = new Float32Array([5, 2, 0, 6, 2, 0, 5, 1.9, 0, 0, 0, 2]);
+    repairSampledFaces(mesh, body);
+    const [x, y, , u, v, , a, b] = body;
+    expect((u - x) * (b - y) - (v - y) * (a - x)).toBeGreaterThan(0);
+    expect(x + u + a).toBeCloseTo(16, 5);
+    expect(y + v + b).toBeCloseTo(5.9, 5);
+    expect(body.slice(9)).toEqual(mean.slice(9));
+    const repaired = body.slice();
+    repairSampledFaces(mesh, body);
+    expect(body).toEqual(repaired);
+  });
   let rt: SampledRuntime;
   beforeAll(async () => {
     rt = await load();
