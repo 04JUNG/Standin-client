@@ -47,7 +47,7 @@ export const skinReceiptSchema = z
         binding_sha256: sha,
         character_id: z.string().min(1).max(200),
         character_sha256: sha,
-        output_scope: z.literal("full"),
+        output_scope: z.enum(["full", "half", "bust"]),
         asset_manifest_sha256: sha,
         asset_version: z.string().min(1).max(100),
         uv_sha256: sha,
@@ -83,7 +83,7 @@ export const skinReceiptSchema = z
           })
           .strict(),
         file_verified: z.literal(true),
-        csp_certified: z.literal(true),
+        csp_certified: z.boolean(),
         verification_seconds: z.number().finite().nonnegative(),
       })
       .strict(),
@@ -92,6 +92,7 @@ export const skinReceiptSchema = z
   .superRefine((r, ctx) => {
     const p = r.proof;
     if (
+      p.csp_certified !== (p.output_scope === "full") ||
       p.skin.id === "default" ||
       p.skin_sha256 !== SKIN_CHOICE_SHA[p.skin.id as keyof typeof SKIN_CHOICE_SHA] ||
       r.artifactSha256 !== p.fbx_sha256 ||
@@ -125,7 +126,7 @@ export const skinReceiptSchema = z
           pin.trianglesSha256 === r.compatibility.trianglesSha256 &&
           pin.polygonIndicesSha256 === r.compatibility.polygonIndicesSha256 &&
           pin.weightsSha256 === r.compatibility.weightsSha256 &&
-          pin.scope === p.output_scope,
+          pin.scope === "full",
       )
     )
       ctx.addIssue({ code: "custom", message: "unsupported skin asset" });

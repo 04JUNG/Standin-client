@@ -23,6 +23,7 @@ export const skinPreviewSchema = z
   .object({
     schema: z.literal("skin-preview-v1"),
     skin: skinSchema.refine((s) => s.id !== "default"),
+    croppedScope: z.enum(["half", "bust"]).optional(),
     assetVersion: z.string().min(1).max(100),
     assetManifestSha256: digest,
     compatibility: z
@@ -88,13 +89,15 @@ export async function loadSkinSurface(
   const mesh = meshTopology(model, 0);
   if (
     mesh.name !== c.previewMesh ||
-    mesh.vertexCount !== c.vertices ||
+    (preview.croppedScope ? mesh.vertexCount >= c.vertices : mesh.vertexCount !== c.vertices) ||
     model.bones.length !== c.bones
   )
     throw Error("skin model changed");
   // v1: JSON.stringify of nested triangles; v2: the byte-identical triangleIndexJson.
   const triangleBytes = new TextEncoder().encode(mesh.triangleJson());
-  await verifyBytes(triangleBytes.buffer, c.trianglesSha256);
+  if (!preview.croppedScope) await verifyBytes(triangleBytes.buffer, c.trianglesSha256);
+  if (preview.croppedScope && "baseSelectionHash" in expected)
+    throw Error("cropped UV requires a solved snapshot");
   signal.throwIfAborted();
   const assetsAbort = new AbortController();
   const cancelAssets = () => assetsAbort.abort(signal.reason);
@@ -106,41 +109,88 @@ export async function loadSkinSurface(
       assetSignal.throwIfAborted();
       return cached;
     }
-    return pollWithRecovery((attempt) => downloads.run(async () => {
-      const response = await apiFetchResponse(a.url, { auth: false, signal: attempt, cache: "no-store" });
-      if (
-        response.headers.get("Content-Type")?.split(";")[0] !== contentType ||
-        response.headers.get("X-Skin-Asset-SHA256") !== a.sha256 ||
-        ("baseSelectionHash" in expected
-          ? response.headers.get("X-Standin-Base-Selection-Hash") !== expected.baseSelectionHash
-          : response.headers.get("X-Standin-State-Hash") !== expected.stateHash ||
-            response.headers.get("X-Standin-Revision") !== String(expected.revision))
-      ) {
-        await response.body?.cancel().catch(() => {});
-        throw Error("skin asset binding changed");
-      }
-      const bytes = await boundedBytes(response, a.bytes, attempt);
-      if (bytes.byteLength !== a.bytes) throw Error("skin asset length changed");
-      await verifyBytes(bytes, a.sha256);
-      attempt.throwIfAborted();
-      if ("baseSelectionHash" in expected && !verifiedSelectionAssets.has(a.sha256)) {
-        while (
-          verifiedAssetBytes + bytes.byteLength > 64 * 1024 * 1024 ||
-          verifiedSelectionAssets.size >= 16
-        ) {
-          const oldest = verifiedSelectionAssets.keys().next().value;
-          if (!oldest) break;
-          verifiedAssetBytes -= verifiedSelectionAssets.get(oldest)!.byteLength;
-          verifiedSelectionAssets.delete(oldest);
-        }
-        verifiedSelectionAssets.set(a.sha256, bytes);
-        verifiedAssetBytes += bytes.byteLength;
-      }
-      return bytes;
-    }, attempt), assetSignal, Date.now() + 30_000);
+    return pollWithRecovery(
+      (attempt) =>
+        downloads.run(async () => {
+          const response = await apiFetchResponse(a.url, {
+            auth: false,
+            signal: attempt,
+            cache: "no-store",
+          });
+          if (
+            response.headers.get("Content-Type")?.split(";")[0] !== contentType ||
+            response.headers.get("X-Skin-Asset-SHA256") !== a.sha256 ||
+            ("baseSelectionHash" in expected
+              ? response.headers.get("X-Standin-Base-Selection-Hash") !== expected.baseSelectionHash
+              : response.headers.get("X-Standin-State-Hash") !== expected.stateHash ||
+                response.headers.get("X-Standin-Revision") !== String(expected.revision))
+          ) {
+            await response.body?.cancel().catch(() => {});
+            throw Error("skin asset binding changed");
+          }
+          const bytes = await boundedBytes(response, a.bytes, attempt);
+          if (bytes.byteLength !== a.bytes) throw Error("skin asset length changed");
+          await verifyBytes(bytes, a.sha256);
+          attempt.throwIfAborted();
+          if ("baseSelectionHash" in expected && !verifiedSelectionAssets.has(a.sha256)) {
+            while (
+              verifiedAssetBytes + bytes.byteLength > 64 * 1024 * 1024 ||
+              verifiedSelectionAssets.size >= 16
+            ) {
+              const oldest = verifiedSelectionAssets.keys().next().value;
+              if (!oldest) break;
+              verifiedAssetBytes -= verifiedSelectionAssets.get(oldest)!.byteLength;
+              verifiedSelectionAssets.delete(oldest);
+            }
+            verifiedSelectionAssets.set(a.sha256, bytes);
+            verifiedAssetBytes += bytes.byteLength;
+          }
+          return bytes;
+        }, attempt),
+      assetSignal,
+      Date.now() + 30_000,
+    );
+  }
+  async function fetchCroppedUv() {
+    if (!("stateHash" in expected)) throw Error("missing skin snapshot");
+    const url = preview.uv.url.replace(/\/skin-assets\/[a-f0-9]{64}$/, "/skin-uv");
+    if (url === preview.uv.url) throw Error("invalid cropped skin path");
+    return pollWithRecovery(
+      (attempt) =>
+        downloads.run(async () => {
+          const response = await apiFetchResponse(url, {
+            auth: false,
+            signal: attempt,
+            cache: "no-store",
+          });
+          const size = Number(response.headers.get("Content-Length"));
+          if (
+            response.headers.get("Content-Type")?.split(";")[0] !== "application/gzip" ||
+            response.headers.get("X-Standin-State-Hash") !== expected.stateHash ||
+            response.headers.get("X-Standin-Revision") !== String(expected.revision) ||
+            !Number.isSafeInteger(size) ||
+            size < 1 ||
+            size > 16 * 1024 * 1024
+          ) {
+            await response.body?.cancel().catch(() => {});
+            throw Error("cropped skin binding changed");
+          }
+          const sha = digest.safeParse(response.headers.get("X-Skin-Asset-SHA256"));
+          if (!sha.success) {
+            await response.body?.cancel().catch(() => {});
+            throw Error("cropped skin digest missing");
+          }
+          const bytes = await boundedBytes(response, size, attempt);
+          if (bytes.byteLength !== size) throw Error("cropped skin length changed");
+          await verifyBytes(bytes, sha.data);
+          return bytes;
+        }, attempt),
+      assetSignal,
+      Date.now() + 30_000,
+    );
   }
   const [compressed, image] = await Promise.all([
-    fetchAsset(preview.uv, "application/gzip"),
+    preview.croppedScope ? fetchCroppedUv() : fetchAsset(preview.uv, "application/gzip"),
     fetchAsset(preview.texture, "image/png"),
   ]).finally(() => {
     signal.removeEventListener("abort", cancelAssets);

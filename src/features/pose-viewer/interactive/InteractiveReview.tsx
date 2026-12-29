@@ -5,6 +5,7 @@ import { prepareSurface, finalReviewCamera } from "./solved";
 import type { ModelResult } from "./http";
 import type { StaticAsset } from "./contract";
 import { loadSkinSurface, sameSkin, type SkinPreview } from "../skin/skinPreview";
+import { skinSupportsScope } from "../skin/skinScope";
 import { selectedSkin, type Skin } from "../skin/skin";
 export type InteractiveReviewData = {
   skin?: Skin;
@@ -20,7 +21,13 @@ export type InteractiveReviewData = {
   localSurface?: SurfaceView;
   onFrame?: (element: HTMLElement) => void;
 };
-export function InteractiveReview({ data, fallback }: { data: InteractiveReviewData; fallback?: ReactNode }) {
+export function InteractiveReview({
+  data,
+  fallback,
+}: {
+  data: InteractiveReviewData;
+  fallback?: ReactNode;
+}) {
   const [prepared, setPrepared] = useState<
     ReturnType<typeof prepareSurface> & {
       camera: import("./contract").SearchCamera;
@@ -51,7 +58,9 @@ export function InteractiveReview({ data, fallback }: { data: InteractiveReviewD
         : undefined,
     [prepared, data.model],
   );
-  const source = data.localSurface ?? surface;
+  const scope = data.model?.state.identity.scope;
+  const cropped = scope === "half" || scope === "bust";
+  const source = cropped ? surface : (data.localSurface ?? surface);
   const desiredId = data.skin?.id ?? "default";
   const chosenSkin = useMemo(() => selectedSkin(desiredId), [desiredId]);
   const previewJson = JSON.stringify(data.skinPreview);
@@ -65,8 +74,13 @@ export function InteractiveReview({ data, fallback }: { data: InteractiveReviewD
   const stateHash = data.skinState?.stateHash,
     revision = data.skinState?.revision;
   const authoritativePreview =
-    preview && chosenSkin && sameSkin(chosenSkin, preview.skin) && stateHash && revision &&
-    data.model?.packet.stateHash === stateHash && data.model.packet.revision === revision
+    preview &&
+    chosenSkin &&
+    sameSkin(chosenSkin, preview.skin) &&
+    stateHash &&
+    revision &&
+    data.model?.packet.stateHash === stateHash &&
+    data.model.packet.revision === revision
       ? preview
       : undefined;
   const [retrySkin, setRetrySkin] = useState(0);
@@ -75,7 +89,16 @@ export function InteractiveReview({ data, fallback }: { data: InteractiveReviewD
     Awaited<ReturnType<typeof selectionSkinPreview>> & { baseBinding: string; skin: Skin }
   >();
   useEffect(() => {
-    if (authoritativePreview || !chosenSkin || !location || !candidateId || !baseBinding || !source) return;
+    if (
+      cropped ||
+      authoritativePreview ||
+      !chosenSkin ||
+      !location ||
+      !candidateId ||
+      !baseBinding ||
+      !source
+    )
+      return;
     const abort = new AbortController();
     void selectionSkinPreview(location, candidateId, chosenSkin, abort.signal)
       .then((result) => {
@@ -85,7 +108,16 @@ export function InteractiveReview({ data, fallback }: { data: InteractiveReviewD
         if (!abort.signal.aborted) setSkinFailed(true);
       });
     return () => abort.abort();
-  }, [location, candidateId, baseBinding, chosenSkin, source, authoritativePreview, retrySkin]);
+  }, [
+    location,
+    candidateId,
+    baseBinding,
+    chosenSkin,
+    source,
+    authoritativePreview,
+    retrySkin,
+    cropped,
+  ]);
   const localPreview =
     !authoritativePreview &&
     selectedPreview &&
@@ -113,7 +145,8 @@ export function InteractiveReview({ data, fallback }: { data: InteractiveReviewD
       return;
     const identity = data.model.state.identity;
     if (
-      identity.scope !== "full" ||
+      !skinSupportsScope(identity.scope) ||
+      effectivePreview.croppedScope !== (identity.scope === "full" ? undefined : identity.scope) ||
       identity.body.characterId !== effectivePreview.compatibility.characterId ||
       identity.body.characterSha256 !== effectivePreview.compatibility.characterSha256 ||
       (!localPreview &&
@@ -145,12 +178,24 @@ export function InteractiveReview({ data, fallback }: { data: InteractiveReviewD
     return () => {
       abort.abort();
     };
-  }, [source, chosenSkin, effectivePreview, localPreview, stateHash, revision, data.model, retrySkin]);
+  }, [
+    source,
+    chosenSkin,
+    effectivePreview,
+    localPreview,
+    stateHash,
+    revision,
+    data.model,
+    retrySkin,
+  ]);
   useEffect(() => () => overlay?.display.release(), [overlay]);
   const display = useMemo(
     () =>
       chosenSkin
-        ? overlay && source && overlay.source === source && sameSkin(chosenSkin, overlay.preview.skin)
+        ? overlay &&
+          source &&
+          overlay.source === source &&
+          sameSkin(chosenSkin, overlay.preview.skin)
           ? { ...source!, body: overlay.display.body }
           : source
         : source,
