@@ -16,6 +16,7 @@ import { ShortcutKey } from "@/shared/components/ShortcutKey";
 import { useShortcuts } from "@/shared/hooks/useShortcuts";
 import { resolveAccelerator } from "@/shared/lib/shortcutRegistry";
 import { useShortcutStore } from "@/shared/stores/shortcutStore";
+import { formatGuide, savedFormats } from "@/features/export/lib/formatGuide";
 import { dragService } from "@/features/export/api/drag.service";
 import { SavedFileList } from "@/features/export/components/SavedFileList";
 import { useSaveFlow } from "@/features/export/hooks/useSaveFlow";
@@ -69,6 +70,7 @@ export function BarSavePage() {
     copyPath,
   } = flow;
 
+  const formats = savedFormats(savedPaths, format);
   const modelNotice = characterNotice({
     characterName,
     requestedCharacterName,
@@ -195,16 +197,12 @@ export function BarSavePage() {
                 : `포즈 ${selections.length}개를 저장했습니다.`}
             </p>
 
-            <p className="shrink-0 text-[10px] text-text-secondary">
-              {dragService.isSupported
-                ? "파일을 클립스튜디오 캔버스로 끌어놓고 결과를 확인해 주세요."
-                : `폴더를 열고 ${format.toUpperCase()} 파일을 클립스튜디오 캔버스로 끌어놓고 결과를 확인해 주세요.`}
-            </p>
-            {format === "bvh" && (
-              <p className="shrink-0 text-[10px] text-text-secondary">
-                BVH는 클립스튜디오 3.1.0 이상에서 열 수 있습니다.
+            {formats.map((value) => (
+              <p key={value} className="shrink-0 text-xs leading-5 text-text-secondary">
+                {value === "fbx" && !dragService.isSupported ? "폴더를 열고 " : ""}
+                {formatGuide[value].usage}
               </p>
-            )}
+            ))}
             {modelNotice && (
               <p className="shrink-0 text-[10px] text-text-secondary">{modelNotice.text}</p>
             )}

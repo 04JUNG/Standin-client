@@ -45,6 +45,7 @@ const navItems: NavItem[] = [
 
 type AppShellProps = {
   title: string;
+  focusMode?: boolean;
   headerRight?: ReactNode;
   children: ReactNode;
 };
@@ -56,7 +57,7 @@ type AppShellProps = {
  * 유일한 마운트 지점이다. LoginPage·CaptureOverlayPage는 AppShell을 쓰지 않아
  * 구조적으로 제외된다 — 의도한 동작이다.
  */
-export function AppShell({ title, headerRight, children }: AppShellProps) {
+export function AppShell({ title, headerRight, children, focusMode }: AppShellProps) {
   useAppShortcuts();
   const openCheatSheet = useShortcutStore((s) => s.openCheatSheet);
   const startTour = useTourStore((s) => s.start);
@@ -67,54 +68,67 @@ export function AppShell({ title, headerRight, children }: AppShellProps) {
 
   return (
     <div className="flex h-full min-h-0 overflow-hidden">
-      <aside
-        {...tourAnchor("shell.sidebar")}
-        className="flex w-sidebar flex-col bg-brand-ink text-white/90"
-      >
-        <div className="flex h-topbar items-center px-4 text-[18px] font-bold">Standin</div>
-        <nav className="flex flex-1 flex-col gap-1 px-2">
-          {navItems.map(({ to, label, icon: Icon, disabled, end }) =>
-            disabled ? (
-              <span
-                key={to}
-                aria-disabled
-                className="flex items-center gap-2 rounded-lg px-3 py-2 text-[14px] text-white/40"
-              >
-                <Icon className="h-4 w-4" aria-hidden />
-                {label}
+      {!focusMode && (
+        <aside
+          {...tourAnchor("shell.sidebar")}
+          className="flex w-sidebar flex-col bg-brand-ink text-white/90"
+        >
+          <div className="flex h-topbar items-center px-4 text-[18px] font-bold">Standin</div>
+          <nav className="flex flex-1 flex-col gap-1 px-2">
+            {navItems.map(({ to, label, icon: Icon, disabled, end }) =>
+              disabled ? (
+                <span
+                  key={to}
+                  aria-disabled
+                  className="flex items-center gap-2 rounded-lg px-3 py-2 text-[14px] text-white/40"
+                >
+                  <Icon className="h-4 w-4" aria-hidden />
+                  {label}
+                </span>
+              ) : (
+                <NavLink
+                  key={to}
+                  to={to}
+                  end={end}
+                  className={({ isActive }) =>
+                    cn(
+                      "flex items-center gap-2 rounded-lg px-3 py-2 text-[14px] transition-colors",
+                      isActive
+                        ? "bg-white/10 font-semibold text-white"
+                        : "text-white/70 hover:bg-white/5 hover:text-white",
+                    )
+                  }
+                >
+                  <Icon className="h-4 w-4" aria-hidden />
+                  {label}
+                </NavLink>
+              ),
+            )}
+          </nav>
+          {env.useMockApi && (
+            <div className="px-4 py-3">
+              <span className="rounded bg-brand-coral/20 px-2 py-1 text-[11px] font-semibold text-brand-coral">
+                체험 모드 · 실제 분석 아님
               </span>
-            ) : (
-              <NavLink
-                key={to}
-                to={to}
-                end={end}
-                className={({ isActive }) =>
-                  cn(
-                    "flex items-center gap-2 rounded-lg px-3 py-2 text-[14px] transition-colors",
-                    isActive
-                      ? "bg-white/10 font-semibold text-white"
-                      : "text-white/70 hover:bg-white/5 hover:text-white",
-                  )
-                }
-              >
-                <Icon className="h-4 w-4" aria-hidden />
-                {label}
-              </NavLink>
-            ),
+            </div>
           )}
-        </nav>
-        {env.useMockApi && (
-          <div className="px-4 py-3">
-            <span className="rounded bg-brand-coral/20 px-2 py-1 text-[11px] font-semibold text-brand-coral">
-              체험 모드 · 실제 분석 아님
-            </span>
-          </div>
-        )}
-      </aside>
+        </aside>
+      )}
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <header className="flex h-topbar shrink-0 items-center justify-between border-b border-border bg-surface-0 px-6">
-          <h1 className="text-[16px] font-bold text-text-primary">{title}</h1>
+          <h1 className="flex items-center text-[16px] font-bold text-text-primary">
+            {focusMode && (
+              <NavLink
+                to="/app/home"
+                title="홈으로"
+                className="mr-5 border-r border-border pr-5 text-xl tracking-tight"
+              >
+                Standin
+              </NavLink>
+            )}
+            {title}
+          </h1>
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -173,7 +187,11 @@ export function AppShell({ title, headerRight, children }: AppShellProps) {
             시연 중에 아무도 모른 채 지나간다(작가 인터뷰). */}
         <GlobalShortcutAlert />
         {/* sr-only처럼 absolute인 자식도 이 스크롤 영역 안에 둔다. */}
-        <main className="relative min-h-0 flex-1 overflow-auto bg-surface-1 p-6">{children}</main>
+        <main
+          className={cn("relative min-h-0 flex-1 overflow-auto bg-surface-1", !focusMode && "p-6")}
+        >
+          {children}
+        </main>
       </div>
 
       <ShortcutCheatSheet />

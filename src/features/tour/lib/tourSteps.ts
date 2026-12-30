@@ -1,18 +1,5 @@
 import type { TourStep } from "./resolveActiveStep";
 
-/**
- * 투어 스텝 정의(docs/03 §1 사용자 흐름 순서 그대로).
- *
- * 문구 규칙(CLAUDE.md §6, docs/03 §8):
- * - 처리 시간이나 진행률을 약속하지 않는다.
- * - 후보를 앱이 고른다고 말하지 않는다.
- * - 클립스튜디오에 "전달됐다"고 말하지 않는다. 드래그가 끝난 것은 상대 앱이 받았다는
- *   증거가 아니다 — 확인을 부탁한다.
- * - 작업 기록은 아직 동작하지 않으므로 안내하지 않는다.
- */
-
-const isHome = (p: string) => p === "/app/home";
-const isPreview = (p: string) => p === "/app/preview";
 const isJob = (p: string) => /^\/app\/jobs\/[^/]+$/.test(p);
 const isReview = (p: string) => /^\/app\/jobs\/[^/]+\/review$/.test(p);
 const isSave = (p: string) => /^\/app\/jobs\/[^/]+\/save$/.test(p);
@@ -20,117 +7,124 @@ const isSave = (p: string) => /^\/app\/jobs\/[^/]+\/save$/.test(p);
 export const TOUR_STEPS: readonly TourStep[] = [
   {
     id: "welcome",
-    anchors: [],
-    title: "Standin 사용법을 함께 볼까요?",
-    body: "러프 콘티나 화면 캡처를 넣으면 가까운 3D 포즈 후보를 찾아 드립니다. 한 장면을 끝까지 저장해 보면서 흐름을 익혀 보세요.",
-    match: (ctx) => isHome(ctx.pathname),
-  },
-  {
-    id: "sidebar",
-    anchors: ["shell.sidebar"],
-    title: "여기서 화면을 옮깁니다",
-    body: "홈에서 러프를 넣고, 체형 커스텀에서 자주 쓰는 체형을 만들 수 있어요. 설정에서는 저장 폴더와 단축키를 바꾸고 이 사용법을 다시 볼 수 있어요.",
-    match: (ctx) => isHome(ctx.pathname),
-  },
-  {
-    id: "upload",
-    anchors: ["home.dropzone"],
-    title: "파일로 넣기",
-    body: "콘티 이미지를 이 영역에 끌어다 놓거나, 눌러서 파일을 고릅니다.",
-    match: (ctx) => isHome(ctx.pathname),
-  },
-  {
-    id: "capture",
-    anchors: ["home.capture"],
-    title: "화면에서 바로 잘라 넣기",
-    body: "다른 프로그램에 그려 둔 러프를 파일로 저장하지 않고 바로 쓸 수 있습니다. 영역을 드래그하면 그 부분만 입력이 됩니다.",
-    match: (ctx) => isHome(ctx.pathname),
-  },
-  {
-    id: "input",
-    anchors: ["home.dropzone", "home.capture"],
-    title: "직접 한 번 넣어 보세요",
-    body: "파일과 화면 캡처 중 편한 쪽으로 장면 하나를 넣어 주세요. 어느 쪽이든 다음 단계는 같습니다.",
-    action: "파일을 놓거나 화면 캡처를 시작하면 다음으로 넘어갑니다.",
-    match: (ctx) => isHome(ctx.pathname),
-    // 홈을 벗어났는지까지 본다. 사이드바로 홈에 돌아오면 앞서 넣은 입력이 남아 있지만
-    // 홈에는 그 입력으로 돌아갈 길이 없다 — 이때 '이미 넣었다'고 판정하면 투어가 아무
-    // 스텝도 못 찾고 조용히 사라진다. 다시 넣어 달라고 하는 편이 맞다.
-    done: (ctx) => ctx.hasDraft && !isHome(ctx.pathname),
+    stage: 1,
+    anchors: ["home.dropzone", "home.capture", "home.search"],
+    title: "포즈 찾기",
+    body: "그림 파일을 놓거나 화면을 캡처하세요. 그림이 없다면 ‘문장으로 포즈 찾기’로 시작하세요.",
+    match: (ctx) => ctx.pathname === "/app/home",
   },
   {
     id: "analyze",
+    stage: 2,
     anchors: ["preview.analyze"],
-    title: "넣은 장면을 확인하고 분석을 시작합니다",
-    body: "원본은 그대로 두고 이 입력만 분석합니다. 다른 장면을 쓰고 싶으면 '다시 선택'으로 돌아가세요.",
-    action: "'분석 시작'을 눌러 주세요.",
-    match: (ctx) => isPreview(ctx.pathname),
-    done: (ctx) => isJob(ctx.pathname) || isReview(ctx.pathname) || isSave(ctx.pathname),
+    title: "그림 확인하기",
+    body: "원하는 장면이 맞으면 ‘분석 시작’을 누르세요. 다른 그림을 쓰려면 ‘다시 선택’을 누르세요.",
+    match: (ctx) => ctx.pathname === "/app/preview",
   },
   {
-    id: "waiting",
-    anchors: ["jobs.pending"],
-    title: "분석 중입니다",
-    body: "장면을 확인하고 가까운 포즈를 찾는 중입니다. 시간이 걸릴 수 있으니 창을 닫지 말고 기다려 주세요. 기다리는 동안 플로팅 바로 바꿔 다른 작업을 해도 됩니다.",
-    action: "후보가 준비되면 다음으로 넘어갑니다.",
-    match: (ctx) => ctx.hasAnchor("jobs.pending"),
-    done: (ctx) => !ctx.hasAnchor("jobs.pending"),
+    id: "search",
+    stage: 2,
+    anchors: ["search.form"],
+    title: "동작 설명하기",
+    body: "몸의 방향과 팔다리 동작을 적고 ‘포즈 찾기’를 누르세요. 예시 문장을 골라 바꿔도 돼요.",
+    match: (ctx) => ctx.pathname === "/app/search",
   },
   {
     id: "failed",
+    stage: 2,
     anchors: ["jobs.error"],
     terminal: true,
-    title: "이번 분석은 끝내지 못했습니다",
-    body: "튜토리얼은 여기서 마칠게요. 화면의 안내대로 다시 시도하거나 홈으로 돌아갈 수 있고, 설정에서 튜토리얼을 언제든 다시 볼 수 있습니다.",
-    match: (ctx) => ctx.hasAnchor("jobs.error"),
+    title: "분석을 마치지 못했어요",
+    body: "화면의 안내에 따라 다시 시도하거나 홈에서 다른 장면을 골라 주세요.",
+    match: (ctx) => isJob(ctx.pathname) && ctx.hasAnchor("jobs.error"),
+  },
+  {
+    id: "waiting",
+    stage: 2,
+    anchors: ["jobs.pending"],
+    title: "포즈를 찾고 있어요",
+    body: "결과가 나오면 여기에서 바로 고를 수 있어요. 이전 작업은 ‘작업 기록’에서 다시 열 수 있어요.",
+    match: (ctx) => isJob(ctx.pathname) && ctx.hasAnchor("jobs.pending"),
   },
   {
     id: "choose",
-    anchors: ["jobs.candidates"],
-    title: "가까운 포즈 후보입니다",
-    body: "인물마다 마음에 드는 포즈를 하나씩 골라 주세요. 러프와 다른 부분이 있을 수 있으니 비교해 보세요.",
-    action: "인물마다 후보를 하나씩 고르면 다음으로 넘어갑니다.",
-    match: (ctx) => ctx.hasAnchor("jobs.candidates"),
-    done: (ctx) => ctx.isAnchorEnabled("jobs.confirm"),
+    stage: 3,
+    anchors: ["jobs.body"],
+    title: "체형 바꾸기",
+    body: "현재 체형은 이름과 색으로 표시돼요. 더보기에서 전체 체형을 고르고 상세 편집에서 수치를 조절하세요.",
+    match: (ctx) => isJob(ctx.pathname) && ctx.hasAnchor("jobs.body"),
   },
   {
     id: "confirm",
+    stage: 3,
     anchors: ["jobs.confirm"],
-    title: "고른 포즈로 넘어갑니다",
-    body: "마음에 드는 후보가 없으면 왼쪽 버튼으로 홈에 돌아가 다른 러프로 다시 시작할 수 있습니다.",
-    action: "'이 포즈 사용하기'를 눌러 주세요.",
-    match: (ctx) => ctx.hasAnchor("jobs.candidates"),
-    done: (ctx) => isReview(ctx.pathname) || isSave(ctx.pathname),
+    title: "포즈를 다 골랐어요",
+    body: "확인 화면에서 저장할 모습을 살펴보세요. 여기서 손 모양이나 체형을 먼저 바꿔도 돼요.",
+    match: (ctx) => isJob(ctx.pathname) && ctx.isAnchorEnabled("jobs.confirm"),
+  },
+  {
+    id: "choose",
+    stage: 3,
+    anchors: ["jobs.switcher", "jobs.candidates"],
+    title: "인물별 포즈 고르기",
+    body: "휠을 돌리거나 원본의 인물을 눌러 전환하세요. 저장하지 않을 인물은 체크를 해제하세요.",
+    match: (ctx) => isJob(ctx.pathname) && ctx.hasAnchor("jobs.switcher"),
+  },
+  {
+    id: "choose",
+    stage: 3,
+    anchors: ["jobs.candidates"],
+    title: "포즈 고르기",
+    body: "원하는 포즈를 고르세요. 손 이름에 커서를 올리면 확대되고, 누르면 손 모양을 바꿀 수 있어요.",
+    match: (ctx) => isJob(ctx.pathname) && ctx.hasAnchor("jobs.candidates"),
   },
   {
     id: "review",
-    anchors: ["review.confirm"],
-    title: "저장 직전에 한 번 확인합니다",
-    body: "다음 화면에 들어가면 바로 저장되므로, 무엇이 저장되는지 여기서 확인하세요. 후보를 다시 고르려면 왼쪽 버튼으로 돌아갑니다.",
-    action: "'이 포즈로 저장'을 눌러 주세요.",
-    match: (ctx) => isReview(ctx.pathname) && ctx.hasAnchor("review.confirm"),
-    done: (ctx) => isSave(ctx.pathname),
+    stage: 4,
+    anchors: ["review.content"],
+    title: "저장할 모습 확인하기",
+    body: "저장할 모습을 확인하세요. 체형까지 쓰려면 FBX, 내 3D 인형에 동작만 입히려면 BVH를 선택하세요.",
+    match: (ctx) => isReview(ctx.pathname) && !ctx.isAnchorEnabled("review.confirm"),
+  },
+  {
+    id: "review",
+    stage: 4,
+    anchors: ["review.content"],
+    title: "손 모양과 포즈 확인하기",
+    body: "한쪽 손을 누르면 같은 창에서 반대쪽 손도 고를 수 있어요. ‘양손’을 고르면 두 손에 같은 모양을 적용해요.",
+    match: (ctx) => isReview(ctx.pathname) && ctx.hasAnchor("review.hands"),
+  },
+  {
+    id: "review",
+    stage: 4,
+    anchors: ["review.content"],
+    title: "포즈 다운로드",
+    body: "이번 작업의 형식을 고르고 아래 다운로드 버튼을 누르세요. 다음 작업의 기본 형식은 설정에서 바꿀 수 있어요.",
+    match: (ctx) => isReview(ctx.pathname),
   },
   {
     id: "savefailed",
+    stage: 5,
     anchors: ["save.error"],
     terminal: true,
-    title: "저장하지 못했습니다",
-    body: "튜토리얼은 여기서 마칠게요. 화면의 안내대로 다시 저장하거나 다른 폴더를 고를 수 있고, 설정에서 튜토리얼을 언제든 다시 볼 수 있습니다.",
-    match: (ctx) => ctx.hasAnchor("save.error"),
+    title: "저장하지 못했어요",
+    body: "오류 안내를 확인하고 다시 저장해 보세요. 폴더 문제라면 다른 폴더를 고를 수 있어요.",
+    match: (ctx) => isSave(ctx.pathname) && ctx.hasAnchor("save.error"),
+  },
+  {
+    id: "saving",
+    stage: 5,
+    anchors: [],
+    title: "파일 저장하기",
+    body: "저장할 인물이나 파일을 확인하는 안내가 나타나면 내용을 확인하고 진행하세요.",
+    match: (ctx) => isSave(ctx.pathname) && !ctx.hasAnchor("save.files"),
   },
   {
     id: "saved",
+    stage: 5,
     anchors: ["save.files"],
-    title: "파일이 저장됐어요",
-    body: "설정한 폴더에 포즈 파일을 저장했어요. 클립스튜디오 캔버스로 파일을 끌어놓은 뒤 포즈가 잘 들어갔는지 확인해 주세요.",
-    match: (ctx) => ctx.hasAnchor("save.files"),
-  },
-  {
-    id: "finish",
-    anchors: ["save.newScene"],
-    title: "여기까지가 한 장면입니다",
-    body: "다음 장면은 여기서 바로 시작할 수 있습니다. 튜토리얼은 설정에서 언제든 다시 볼 수 있어요.",
-    match: (ctx) => ctx.hasAnchor("save.files"),
+    title: "저장했어요",
+    body: "파일 위의 안내를 따라 클립스튜디오에서 열어 보세요. 이 안내는 상단의 도움말 버튼으로 다시 볼 수 있어요.",
+    match: (ctx) => isSave(ctx.pathname) && ctx.hasAnchor("save.files"),
   },
 ];

@@ -65,6 +65,8 @@ export type PersonResult = {
    * 원본과 후보를 나란히 비교하는 데만 쓴다 — 위치 판단에 쓰지 않는다.
    */
   box?: PersonBox | null;
+  /** 원본에서 관측한 COCO17 얼굴 점(코, 양 눈, 양 귀). 포즈 후보의 좌표와 구별한다. */
+  facePoints?: ReadonlyArray<readonly [number, number]>;
   index: number;
   candidates: PoseCandidate[];
   confidence: PersonConfidence;

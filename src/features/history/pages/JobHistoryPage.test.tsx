@@ -1,9 +1,9 @@
 import { createElement, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/shared/api/errors";
 import type { JobHistoryItem } from "../api/history.contract";
 
@@ -128,7 +128,7 @@ describe("JobHistoryPage", () => {
     });
     renderPage();
 
-    expect(await screen.findByText("실패")).toBeInTheDocument();
+    expect(await screen.findByRole("listitem")).toHaveTextContent("실패");
     // 상류 혼잡은 "다른 이미지로"가 아니라 "같은 이미지로 다시"가 맞는 안내다.
     expect(screen.getByText(/같은 이미지로 다시 시도/)).toBeInTheDocument();
     expect(navigate).not.toHaveBeenCalled();
@@ -149,6 +149,90 @@ describe("JobHistoryPage", () => {
     await waitFor(() => expect(remove).toHaveBeenCalledWith({ jobId: item.jobId }));
   });
 
+  it("finds a later page by date and input without sending the search text or loading older days", async () => {
+    const day = (n: number) => new Date(2026, 2, n, 0, 5).toISOString();
+    list
+      .mockResolvedValueOnce({ items: [itemFixture({ createdAt: day(3) })], nextCursor: "two" })
+      .mockResolvedValueOnce({
+        items: [
+          itemFixture({ jobId: "two", createdAt: day(2), source: "file", personCount: 3 }),
+          itemFixture({ jobId: "three", createdAt: day(1), source: "file", personCount: 3 }),
+        ],
+        nextCursor: "older",
+      });
+    renderPage();
+    const box = await screen.findByRole("searchbox");
+    fireEvent.change(screen.getByLabelText("작업일"), { target: { value: "2026-03-02" } });
+    fireEvent.change(box, { target: { value: "파일 3명" } });
+    expect(screen.queryByText(/조건에 맞는 작업이 없어요/)).toBeNull();
+    expect(await screen.findByText("이미지 파일")).toBeVisible();
+    expect(list).toHaveBeenCalledTimes(2);
+    expect(list).toHaveBeenLastCalledWith({ limit: 20, cursor: "two", signal: expect.anything() });
+    expect(screen.queryByText("화면 캡처")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "초기화" }));
+    expect(box).toHaveValue("");
+    expect(screen.getByText("화면 캡처")).toBeVisible();
+  });
+  it("keeps results visible after a later page fails and can retry", async () => {
+    list
+      .mockResolvedValueOnce({ items: [itemFixture()], nextCursor: "more" })
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce({
+        items: [itemFixture({ jobId: "extra", personCount: 4 })],
+        nextCursor: null,
+      });
+    renderPage();
+    await userEvent.click(await screen.findByRole("button", { name: "다인" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("기록을 더 불러오지 못했어요");
+    expect(screen.getByText("인물 2명")).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "다시 시도" }));
+    expect(await screen.findByText("인물 4명")).toBeVisible();
+    expect(list).toHaveBeenCalledTimes(3);
+  });
+  it("combines quick filters with search and distinguishes empty matches from no history", async () => {
+    list.mockResolvedValue({
+      items: [itemFixture(), itemFixture({ jobId: "search", source: "semantic", personCount: 1 })],
+      nextCursor: null,
+    });
+    renderPage();
+    const filter = await screen.findByRole("button", { name: "문장 검색" });
+    await userEvent.click(filter);
+    expect(screen.queryByText("화면 캡처")).toBeNull();
+    await userEvent.type(screen.getByRole("searchbox"), "캡처");
+    expect(screen.getByText(/조건에 맞는 작업이 없어요/)).toBeVisible();
+    await userEvent.click(filter);
+    expect(screen.getByText("화면 캡처")).toBeVisible();
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+  it("fetches the next page at the list end without clicking", async () => {
+    let intersect!: () => void;
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(cb: (entries: Partial<IntersectionObserverEntry>[]) => void) {
+          intersect = () => cb([{ isIntersecting: true }]);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    list
+      .mockResolvedValueOnce({ items: [itemFixture()], nextCursor: "next" })
+      .mockResolvedValueOnce({
+        items: [itemFixture({ jobId: "job_other", personCount: 12 })],
+        nextCursor: null,
+      });
+    renderPage();
+    await screen.findByRole("button", { name: "더 보기" });
+    await waitFor(() => expect(intersect).toBeDefined());
+    intersect();
+    expect(await screen.findByText("인물 12명")).toBeVisible();
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "오늘 2명" } });
+    expect(screen.queryByText("인물 12명")).toBeNull();
+    expect(screen.getByText("인물 2명")).toBeVisible();
+  });
   it("다음 페이지가 있을 때만 더 보기를 낸다", async () => {
     list.mockResolvedValueOnce({ items: [itemFixture()], nextCursor: "cursor-2" });
     renderPage();

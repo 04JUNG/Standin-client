@@ -19,6 +19,7 @@ import { ShortcutKey } from "@/shared/components/ShortcutKey";
 import { useShortcuts } from "@/shared/hooks/useShortcuts";
 import { resolveAccelerator } from "@/shared/lib/shortcutRegistry";
 import { useShortcutStore } from "@/shared/stores/shortcutStore";
+import { formatGuide, savedFormats } from "@/features/export/lib/formatGuide";
 import { dragService } from "../api/drag.service";
 import { SavedFileList } from "../components/SavedFileList";
 import { useSaveFlow } from "../hooks/useSaveFlow";
@@ -74,6 +75,7 @@ export function SavePage() {
     copyPath,
   } = flow;
 
+  const formats = savedFormats(savedPaths, format);
   const modelNotice = characterNotice({
     characterName,
     requestedCharacterName,
@@ -84,7 +86,9 @@ export function SavePage() {
   // 이미 저장한 포맷의 반대. FBX를 못 주는 서버에서는 FBX를 권하지 않는다 — 눌러도
   // 실패할 버튼을 보여주는 건 안내가 아니라 함정이다.
   const alternateFormat = format === "fbx" ? "bvh" : "fbx";
-  const canSaveAlternate = alternateFormat === "bvh" || serverSupportsFbx;
+  const canSaveAlternate =
+    !formats.includes(alternateFormat) &&
+    (alternateFormat === "bvh" ? !flow.bvhUnavailable : serverSupportsFbx);
 
   function handleNewScene() {
     newScene();
@@ -232,16 +236,12 @@ export function SavePage() {
             </div>
 
             <div {...tourAnchor("save.files")} className="flex flex-col gap-2">
-              <p className="text-[13px] text-text-secondary">
-                {dragService.isSupported
-                  ? `아래 ${format.toUpperCase()} 파일을 클립스튜디오 캔버스로 끌어놓고 결과를 확인해 주세요.`
-                  : `폴더를 열어 ${format.toUpperCase()} 파일을 클립스튜디오 캔버스로 끌어놓고 결과를 확인해 주세요.`}
-              </p>
-              {format === "bvh" && (
-                <p className="text-[12px] text-text-secondary">
-                  BVH는 클립스튜디오 3.1.0 이상에서 열 수 있습니다.
+              {formats.map((value) => (
+                <p key={value} className="shrink-0 text-xs leading-5 text-text-secondary">
+                  {value === "fbx" && !dragService.isSupported ? "폴더를 열고 " : ""}
+                  {formatGuide[value].usage}
                 </p>
-              )}
+              ))}
               {formatDowngraded && (
                 <p className="flex items-start gap-1.5 text-[12px] text-text-secondary">
                   <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
@@ -341,15 +341,10 @@ export function SavePage() {
                   onClick={() => void saveAlsoAs(alternateFormat)}
                 >
                   <FileDown className="h-4 w-4" aria-hidden />
-                  {alternateFormat.toUpperCase()}로도 저장
+                  {alternateFormat.toUpperCase()}로도 저장 · {formatGuide[alternateFormat].label}
                 </Button>
               )}
-              <Button
-                {...tourAnchor("save.newScene")}
-                variant="ghost"
-                size="md"
-                onClick={handleNewScene}
-              >
+              <Button variant="ghost" size="md" onClick={handleNewScene}>
                 <Sparkles className="h-4 w-4" aria-hidden />새 장면 분석
                 <ShortcutKey
                   accelerator={resolveAccelerator("save.newScene", bindings)!}

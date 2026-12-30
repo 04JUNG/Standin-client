@@ -6,12 +6,7 @@ import type { TourAnchorId } from "@/shared/types/tour";
 import { hasSeenTour, useTourStore } from "@/shared/stores/tourStore";
 import { useInstallationStore } from "@/features/installation/installationStore";
 import { TOUR_STEPS } from "../lib/tourSteps";
-import {
-  previousAcknowledgedStep,
-  resolveActiveStep,
-  stepProgress,
-  type TourStep,
-} from "../lib/resolveActiveStep";
+import { resolveActiveStep, type TourStep } from "../lib/resolveActiveStep";
 import { useAnchorSnapshot, type AnchorSnapshot } from "../hooks/useAnchorSnapshot";
 import { useTourContext } from "../hooks/useTourContext";
 import { TourSpotlight, type SpotlightRect } from "./TourSpotlight";
@@ -20,7 +15,7 @@ import { TourResumePill } from "./TourResumePill";
 
 const EMPTY_ANCHORS: readonly TourAnchorId[] = [];
 
-/** 강조할 곳이 화면 밖으로 밀려 있으면 null. 그때는 가운데 카드로 그린다. */
+/** 강조할 곳이 화면 밖으로 밀려 있으면 null. 그때도 사이드바 안내는 유지한다. */
 function spotlightRect(step: TourStep, snapshot: AnchorSnapshot): SpotlightRect | null {
   const boxes = step.anchors.map((id) => snapshot.get(id)?.visible).filter((b) => b != null);
   if (boxes.length === 0) return null;
@@ -57,12 +52,9 @@ export function TourLayer() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const active = useTourStore((s) => s.active);
-  const acknowledged = useTourStore((s) => s.acknowledged);
   const completedAt = useTourStore((s) => s.completedAt);
   const dismissedAt = useTourStore((s) => s.dismissedAt);
   const start = useTourStore((s) => s.start);
-  const acknowledge = useTourStore((s) => s.acknowledge);
-  const unacknowledge = useTourStore((s) => s.unacknowledge);
   const finish = useTourStore((s) => s.finish);
   const dismiss = useTourStore((s) => s.dismiss);
   const installationStatus = useInstallationStore((s) => s.status);
@@ -72,7 +64,7 @@ export function TourLayer() {
   const [measure, setMeasure] = useState<readonly TourAnchorId[]>(EMPTY_ANCHORS);
   const snapshot = useAnchorSnapshot(active, measure);
   const ctx = useTourContext(snapshot);
-  const step = active ? resolveActiveStep(TOUR_STEPS, ctx, acknowledged) : null;
+  const step = active ? resolveActiveStep(TOUR_STEPS, ctx) : null;
 
   const measureKey = step?.anchors.join(",") ?? "";
   useEffect(() => {
@@ -96,8 +88,8 @@ export function TourLayer() {
   const stepId = step?.id;
   const firstAnchor = step?.anchors[0];
   useEffect(() => {
-    if (!stepId || !firstAnchor) return;
-    findTourAnchor(firstAnchor)?.scrollIntoView({ block: "center", behavior: "smooth" });
+    if (!firstAnchor || stepId === "review" || stepId === "choose") return;
+    findTourAnchor(firstAnchor)?.scrollIntoView({ block: "nearest" });
   }, [stepId, firstAnchor]);
 
   /**
@@ -127,23 +119,10 @@ export function TourLayer() {
   }
 
   const rect = spotlightRect(step, snapshot);
-  const previous = previousAcknowledgedStep(TOUR_STEPS, step, acknowledged);
-  const isLast = step.id === TOUR_STEPS[TOUR_STEPS.length - 1].id;
-
   return createPortal(
     <>
-      <TourSpotlight rect={rect} />
-      <TourTooltip
-        step={step}
-        rect={rect}
-        progress={stepProgress(TOUR_STEPS, step)}
-        isLast={isLast}
-        canGoBack={previous !== null}
-        onBack={() => previous && unacknowledge(previous.id)}
-        onNext={() => acknowledge(step.id)}
-        onFinish={finish}
-        onDismiss={dismiss}
-      />
+      {rect && <TourSpotlight rect={rect} />}
+      <TourTooltip step={step} onFinish={finish} onDismiss={dismiss} />
     </>,
     document.body,
   );

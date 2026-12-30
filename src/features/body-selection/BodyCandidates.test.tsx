@@ -284,3 +284,34 @@ it.each(["app", "bar"] as const)(
     expect(screen.getByRole("radio", { name: "내 체형 주인공 A" })).toBeInTheDocument();
   },
 );
+
+it("distinguishes cards with the same measurements and sends only the requested identity", () => {
+  const initial = withCard();
+  const a = initial.cards![0]!;
+  prefs.current = {
+    ...initial,
+    supportsCardSelection: true,
+    cards: [a, { ...a, cardId: "card_b", name: "주인공 B" }],
+  };
+  const shaped: BodyEntry = {
+    ...entry,
+    selection: {
+      ...entry.selection!,
+      cardId: "card_b",
+      shape: {
+        schemaVersion: "body-shape.v1",
+        controls: a.controls,
+        shapeSha256: "a".repeat(64),
+      },
+    },
+  };
+  wrap(createElement(BodyExpand, { job: "job-panel", person, entry: shaped, variant: "app" }));
+  const first = screen.getByRole("radio", { name: "내 체형 주인공 A" });
+  expect(first).not.toBeChecked();
+  expect(screen.getByRole("radio", { name: "내 체형 주인공 B" })).toBeChecked();
+  fireEvent.click(first);
+  expect(mutate).toHaveBeenCalledWith(
+    expect.objectContaining({ cardId: "card_1" }),
+    expect.anything(),
+  );
+});

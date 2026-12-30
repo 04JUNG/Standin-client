@@ -128,6 +128,7 @@ export function BodyCustomPage() {
     setDraft({ ...draft, characterId, controls: null });
   }
   function pickKind(k: BodyKind) {
+    if (k === kind) return;
     const first = initialBodyLook(editable, k);
     if (first) pickBase(first.characterId);
   }
@@ -314,7 +315,9 @@ export function BodyCustomPage() {
 
                 <div className="flex min-w-0 flex-col gap-1">
                   <span className="text-[12px] font-semibold text-text-secondary">
-                    시작 체형 · 바꾸면 그 체형의 처음 값에서 다시 시작해요
+                    선택한 모델{" "}
+                    <strong className="text-text-primary">{name(draft.characterId)}</strong> ·
+                    모델을 바꾸면 조절한 값이 초기화돼요
                   </span>
                   <div
                     role="radiogroup"
@@ -342,8 +345,13 @@ export function BodyCustomPage() {
                               on ? "border-brand-coral" : "border-border hover:border-brand-sky",
                             )}
                           >
-                            <span className="flex h-[112px] w-full items-center justify-center overflow-hidden rounded-lg bg-surface-2">
+                            <span className="relative flex h-[112px] w-full items-center justify-center overflow-hidden rounded-lg bg-surface-2">
                               <NeutralImage option={l} />
+                              {on && (
+                                <span className="absolute bottom-1 rounded bg-brand-ink px-1.5 py-0.5 text-[11px] font-semibold text-white">
+                                  선택됨
+                                </span>
+                              )}
                             </span>
                             <span className="truncate px-1 text-[11.5px] font-semibold">
                               {l.displayName ?? "기본 체형"}

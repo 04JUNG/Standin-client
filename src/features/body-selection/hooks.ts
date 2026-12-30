@@ -144,13 +144,14 @@ export function useBodyControls(
   job: string,
   person: Pick<PersonResult, "index">,
   selection?: BodySelection,
+  enabled = true,
 ) {
   const owner = useBodyOwner(),
     qc = useQueryClient();
   const options = useQuery({
     queryKey: [...bodyKeys.person(owner, job, person.index), "options"],
     queryFn: ({ signal }) => getOptions(job, person.index, signal),
-    enabled: !!owner,
+    enabled: enabled && !!owner,
     retry: false,
   });
   const mutation = useMutation({
@@ -169,10 +170,19 @@ export function useBodyControls(
     },
     onSuccess: (value) => {
       replayObservation("body_selection", { personIndex: person.index, selection: value }, job);
-      if (useInstallationStore.getState().credentials?.installationId === owner)
+      if (useInstallationStore.getState().credentials?.installationId === owner) {
         qc.setQueryData(bodyKeys.selection(owner, job, person.index), value);
+        // 직접 고른 체형이 새 작업의 시작 체형에도 반영된다.
+        void qc.invalidateQueries({
+          queryKey: bodyKeys.preferences(owner),
+          exact: true,
+          refetchType: "none",
+        });
+      }
     },
-    onError: async () => {
+    onError: async (_error, change) => {
+      if (change.intent === "manual" && change.cardId)
+        void qc.invalidateQueries({ queryKey: bodyKeys.preferences(owner), exact: true });
       await qc.invalidateQueries({ queryKey: bodyKeys.selection(owner, job, person.index) });
     },
   });

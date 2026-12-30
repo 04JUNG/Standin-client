@@ -1,7 +1,20 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { useExportStore } from "./exportStore";
+import { formatForJob, useExportStore } from "./exportStore";
 
 describe("exportStore.beginJob", () => {
+  it("uses the review choice through save without changing another job or the saved default", () => {
+    const store = useExportStore.getState();
+    store.setJobFormat("a", "bvh");
+    expect(formatForJob(useExportStore.getState(), "a")).toBe("bvh");
+    expect(formatForJob(useExportStore.getState(), "b")).toBe("fbx");
+    store.beginJob("a");
+    expect(formatForJob(useExportStore.getState(), "a")).toBe("bvh");
+    expect(useExportStore.getState().format).toBe("fbx");
+    expect(localStorage.getItem("standin-export-folder")).not.toContain("jobFormat");
+    store.reset();
+    expect(formatForJob(useExportStore.getState(), "a")).toBe("fbx");
+  });
+
   beforeEach(() => {
     useExportStore.getState().reset();
     // reset()은 사용자 설정값(folder·format)을 건드리지 않으므로 여기서 되돌린다.

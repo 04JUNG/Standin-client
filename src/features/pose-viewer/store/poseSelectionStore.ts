@@ -10,6 +10,8 @@ import type { RefineOutcome } from "../api/refine.contract";
  * 새 Job이 열리면 이전 선택을 초기화한다.
  */
 type PoseSelectionState = {
+  quick: { index?: number; tab?: "pose" | "hand" | "body" };
+  setQuick(state: Partial<{ index: number; tab: "pose" | "hand" | "body" }>): void;
   jobId: string | null;
   serverJobId: string | null;
   selectedByPerson: Record<number, string>;
@@ -113,6 +115,8 @@ function priorChoice(job: string) {
 }
 
 export const usePoseSelectionStore = create<PoseSelectionState>((set, get) => ({
+  quick: {},
+  setQuick: (patch) => set((s) => ({ quick: { ...s.quick, ...patch } })),
   jobId: null,
   serverJobId: null,
   selectedByPerson: {},
@@ -127,6 +131,7 @@ export const usePoseSelectionStore = create<PoseSelectionState>((set, get) => ({
     if (get().jobId !== jobId) {
       rememberChoice(get());
       set({
+        quick: {},
         jobId,
         serverJobId: null,
         selectedByPerson: {},
@@ -146,6 +151,7 @@ export const usePoseSelectionStore = create<PoseSelectionState>((set, get) => ({
     if (get().jobId === jobId) return;
     rememberChoice(get());
     set({
+      quick: {},
       jobId,
       serverJobId: null,
       selectedByPerson: {},
@@ -280,6 +286,7 @@ export const usePoseSelectionStore = create<PoseSelectionState>((set, get) => ({
   clearSelection() {
     jobChoices.clear();
     set({
+      quick: {},
       selectedByPerson: {},
       refineByPerson: {},
       excludedPeople: {},

@@ -3,7 +3,7 @@ import type { ReleaseReceipt } from "../api/refine.contract";
 import { loadPosePoster } from "../api/posePoster";
 import { useInstallationStore } from "@/features/installation/installationStore";
 import { useQueries } from "@tanstack/react-query";
-import { useExportStore } from "@/features/export/store/exportStore";
+import { formatForJob, useExportStore } from "@/features/export/store/exportStore";
 import { candidateThumbnailOptions } from "../api/candidateThumbnail";
 import { usePoseSelectionStore } from "../store/poseSelectionStore";
 import { useMemo } from "react";
@@ -44,7 +44,8 @@ export function useSelectionReview(jobId: string | undefined) {
   const byPerson = usePoseSelectionStore((s) => s.characterByPerson);
   const { status, refineByPerson, selectedRefineProgress } = useRefineSelection(analysis.data);
   const { data, selectedByPerson } = analysis;
-  const format = useExportStore((s) => s.format);
+  const preferredFormat = useExportStore((s) => formatForJob(s, jobId));
+  const format = data?.capabilities.fbxExport ? preferredFormat : "bvh";
   const framed =
     format === "fbx" &&
     data?.capabilities.fbxExport &&

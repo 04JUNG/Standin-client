@@ -288,6 +288,15 @@ it("preserves BVH reference behavior without final-FBX work", () => {
   expect(m.ready).not.toHaveBeenCalled();
   expect(result.current.downloadReady).toBe(true);
 });
+it("blocks BVH for generated poses until the user chooses FBX for this job", () => {
+  m.generated = true;
+  m.format = "bvh";
+  const { result } = mount();
+  expect(result.current.formatOptions.fbxOnlyReason).toContain("FBX");
+  expect(result.current.downloadReady).toBe(false);
+  expect(m.ready).not.toHaveBeenCalled();
+});
+
 it("allows BVH download with a previously selected FBX skin and outline", () => {
   m.format = "bvh";
   m.finalCapability = true;

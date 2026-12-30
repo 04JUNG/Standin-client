@@ -3,6 +3,7 @@ import { ImageOff, Search, Trash2, Users } from "lucide-react";
 import { cn } from "@/shared/lib/cn";
 import type { JobHistoryItem } from "../api/history.contract";
 import { useAuthedImage } from "../hooks/useAuthedImage";
+import { sourceName } from "../lib/historySearch";
 import { formatJobDate } from "../lib/formatJobDate";
 import { isOpenable, jobStatusDisplay, unopenableReason } from "../lib/jobStatusLabel";
 import { JobStatusBadge } from "./JobStatusBadge";
@@ -45,7 +46,7 @@ export function JobHistoryRow({
         aria-disabled={!openable}
         title={blockedReason ?? undefined}
         className={cn(
-          "flex flex-1 items-center gap-4 text-left",
+          "flex min-w-0 flex-1 items-center gap-4 rounded-lg text-left scroll-mt-32",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-sky rounded-lg",
           !openable && "cursor-default",
         )}
@@ -71,7 +72,7 @@ export function JobHistoryRow({
           </div>
 
           <div className="flex items-center gap-3 text-[12px] text-text-secondary">
-            {item.source === "semantic" && <span>문장 검색</span>}
+            <span>{sourceName(item.source)}</span>
             {item.source !== "semantic" && item.personCount > 0 && (
               <span className="inline-flex items-center gap-1">
                 <Users className="h-3.5 w-3.5" aria-hidden />

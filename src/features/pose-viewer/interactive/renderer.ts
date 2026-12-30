@@ -19,7 +19,8 @@ type View = {
   outlineWidth?: () => number;
   outline: BodyOutlineRenderer;
   drawnCamera?: THREE.Camera;
-  ready(): void;
+  background?: string;
+  ready(camera?: THREE.Camera): void;
   failed(): void;
 };
 const views = new Set<View>();
@@ -112,7 +113,7 @@ function draw() {
       const camera = searchCamera(view.camera, rect.width / rect.height, view.observation());
       output.setViewport(rect.left, innerHeight - rect.bottom, rect.width, rect.height);
       output.setScissor(left, innerHeight - top - height, width, height);
-      output.setClearColor(PREVIEW_BACKGROUND, 1);
+      output.setClearColor(view.background ?? PREVIEW_BACKGROUND, 1);
       output.clear();
       const appearance = view.appearance?.();
       const color =
@@ -125,7 +126,7 @@ function draw() {
       view.outline.setWidth(view.body, appearance?.outlineWidth ?? view.outlineWidth?.() ?? 0);
       view.outline.render(view.scene, camera);
       view.drawnCamera = camera;
-      view.ready();
+      view.ready(camera);
     } catch {
       view.failed();
     }

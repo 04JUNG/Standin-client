@@ -32,6 +32,9 @@ type ExportState = {
    */
   jobId: string | null;
   format: ExportFormat;
+  /** 확인 화면에서 고른 이번 작업 전용 포맷. 기본 설정에 영속화하지 않는다. */
+  jobFormat?: { jobId: string; format: ExportFormat };
+  setJobFormat(jobId: string, format: ExportFormat): void;
   fileName: string;
   status: ExportStatus;
   /** 개별 파일 또는 통합 FBX와 추가 저장 결과의 실제 경로. */
@@ -52,6 +55,10 @@ type ExportState = {
   clearError(): void;
   reset(): void;
 };
+
+export function formatForJob(state: Pick<ExportState, "format" | "jobFormat">, jobId?: string) {
+  return state.jobFormat && state.jobFormat.jobId === jobId ? state.jobFormat.format : state.format;
+}
 
 export const useExportStore = create<ExportState>()(
   persist(
@@ -83,6 +90,7 @@ export const useExportStore = create<ExportState>()(
             ? state
             : {
                 jobId,
+                jobFormat: state.jobFormat?.jobId === jobId ? state.jobFormat : undefined,
                 fileName: "",
                 partialConsentBinding: undefined,
                 individualConsentBinding: undefined,
@@ -92,7 +100,8 @@ export const useExportStore = create<ExportState>()(
                 errorCode: undefined,
               },
         ),
-      setFormat: (format) => set({ format }),
+      setFormat: (format) => set({ format, jobFormat: undefined }),
+      setJobFormat: (jobId, format) => set({ jobFormat: { jobId, format } }),
       setFileName: (fileName) => set({ fileName }),
       setPhase: (status) => set({ status, error: null, errorCode: undefined }),
       startSaving: () => set({ status: "saving", error: null, errorCode: undefined }),
@@ -118,6 +127,7 @@ export const useExportStore = create<ExportState>()(
       reset: () =>
         set({
           jobId: null,
+          jobFormat: undefined,
           fileName: "",
           partialConsentBinding: undefined,
           individualConsentBinding: undefined,

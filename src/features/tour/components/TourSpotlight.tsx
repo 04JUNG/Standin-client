@@ -23,17 +23,7 @@ export type SpotlightRect = {
  *
  * z-90은 캡처 오버레이(z-50)보다 위, 모달(z-100)보다 아래다.
  */
-export function TourSpotlight({ rect }: { rect: SpotlightRect | null }) {
-  // 강조할 곳이 없는 스텝(환영 카드 등)은 화면 전체를 덮는다.
-  if (!rect) {
-    return (
-      <div
-        aria-hidden
-        className="pointer-events-none fixed inset-0 z-[90] bg-brand-ink opacity-50"
-      />
-    );
-  }
-
+export function TourSpotlight({ rect }: { rect: SpotlightRect }) {
   const { top, left, width, height, radius } = rect;
   const box = { top, left, width, height, borderRadius: radius };
 
@@ -41,7 +31,7 @@ export function TourSpotlight({ rect }: { rect: SpotlightRect | null }) {
     <>
       <div
         aria-hidden
-        className="pointer-events-none fixed z-[90] opacity-50 shadow-[0_0_0_9999px_var(--brand-ink)]"
+        className="pointer-events-none fixed z-[90] opacity-20 shadow-[0_0_0_9999px_var(--brand-ink)]"
         style={box}
       />
       <div

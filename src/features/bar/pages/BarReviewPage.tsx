@@ -2,7 +2,7 @@ import { SelectedRefineStatus } from "@/features/pose-viewer/components/Selected
 import { PoseSearchPending } from "@/features/pose-viewer/components/PoseSearchPending";
 import { journeyExit } from "@/features/analytics/featureJourney";
 import "@/shared/styles/horizontal-scroll.css";
-import { GeneratedFbxNotice } from "@/features/pose-viewer/components/GeneratedFbxNotice";
+import { ReviewFormat } from "@/features/export/components/ReviewFormat";
 import { HandChips } from "@/features/hand-selection/HandChips";
 import { Navigate, useNavigate } from "react-router-dom";
 import { Save } from "lucide-react";
@@ -37,6 +37,7 @@ export function BarReviewPage() {
     requestDownload,
     previewError,
     previewFailure,
+    formatOptions,
     requiresFbx,
     previewNotice,
     retryPreview,
@@ -49,7 +50,12 @@ export function BarReviewPage() {
 
   return (
     <BarShell title="저장할 포즈 확인">
-      <div className={`flex h-full flex-col gap-2 p-2.5 ${hands?.enabled ? "min-h-[440px]" : ""}`}>
+      <div
+        className={`flex h-full flex-col gap-2 p-2.5 ${hands?.enabled ? "min-h-[530px]" : "min-h-[340px]"}`}
+      >
+        {formatOptions && !isRefining && (
+          <ReviewFormat jobId={jobId} options={formatOptions} disabled={hands?.pending} compact />
+        )}
         <div className="flex min-h-0 flex-1 items-center justify-center gap-2 text-text-secondary">
           {isRefining &&
           (!items.some((item) => item.interactivePreview) ||
@@ -108,10 +114,7 @@ export function BarReviewPage() {
                   />
 
                   {item.previewReference && (
-                    <p className="px-2 text-[10px] text-text-secondary">
-                      포즈만 확인하는 모습이에요. BVH에는 체형{item.includesHands ? "·손 모양" : ""}{" "}
-                      없이 전체 동작이 저장돼요.
-                    </p>
+                    <p className="text-xs text-text-secondary">동작 미리보기 · 체형 미포함</p>
                   )}
                   {item.scopeLabel && (
                     <p className="text-center text-[10px] text-text-secondary">{item.scopeLabel}</p>
@@ -140,7 +143,7 @@ export function BarReviewPage() {
           </p>
         )}
         <SelectedRefineStatus progress={selectedRefineProgress} />
-        {requiresFbx && <GeneratedFbxNotice />}
+
         {(preparationError || previewError) && (
           <p role="alert" className="text-[11px] text-brand-coral">
             {preparationError
@@ -167,11 +170,15 @@ export function BarReviewPage() {
             )}
           </p>
         )}
-        {!previewLoading && !previewError && !requiresFbx && previewNotice && (
-          <p className="truncate text-[10px] text-text-secondary" title={previewNotice}>
-            {previewNotice}
-          </p>
-        )}
+        {!previewLoading &&
+          !previewError &&
+          !requiresFbx &&
+          formatOptions?.format !== "bvh" &&
+          previewNotice && (
+            <p className="truncate text-[10px] text-text-secondary" title={previewNotice}>
+              {previewNotice}
+            </p>
+          )}
         <div className="flex shrink-0 items-center gap-1.5 border-t border-border pt-2">
           <Button
             variant="ghost"

@@ -6,7 +6,6 @@ import { useTourStore } from "@/shared/stores/tourStore";
 export function TourSettingsSection() {
   const navigate = useNavigate();
   const start = useTourStore((s) => s.start);
-  const completedAt = useTourStore((s) => s.completedAt);
 
   return (
     <section>
@@ -15,9 +14,7 @@ export function TourSettingsSection() {
         <div className="min-w-0">
           <p className="text-[14px] text-text-primary">튜토리얼 다시 보기</p>
           <p className="mt-1 text-[12px] text-text-secondary">
-            {completedAt
-              ? "장면 하나를 넣고 저장하기까지 화면을 따라가며 안내합니다."
-              : "아직 끝까지 보지 않았습니다. 장면 하나를 넣고 저장하기까지 안내합니다."}
+            그림이나 문장으로 포즈를 찾고 다운로드하는 과정을 5단계로 안내해요.
           </p>
         </div>
         <Button

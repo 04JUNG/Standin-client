@@ -471,6 +471,7 @@ let preferences: BodyPreferences = {
   mode: "last_used",
   // 처음에는 비어 있다 — 체형 커스텀에서 카드를 만드는 흐름을 처음부터 볼 수 있게.
   cards: [],
+  supportsCardSelection: true,
   pickerVisibility: { hiddenPresetIds: [], hiddenCardIds: [] },
   lastUsed: null,
   revision: 1,
@@ -497,6 +498,7 @@ export function registerMockPeople(job: string, list: PersonResult[]) {
       personIndex: p.index,
       intent: "inherit",
       manualCharacterId: null,
+      cardId: last?.cardId ?? null,
       shape: last?.controls ? mockShape(last.characterId, last.controls) : null,
       recommendation: { status: "available", body, reasonCodes: [] },
       resolvedBody: lastBody ?? firstBody ?? body,
@@ -551,6 +553,7 @@ export const bodyMock = {
       manualCharacterId: change.intent === "manual" ? id : null,
       resolvedBody: ref(id),
       resolvedSource: change.intent === "manual" ? "manual" : "auto_recommendation",
+      cardId: change.intent === "manual" ? (change.cardId ?? null) : null,
       shape: controls ? mockShape(id, controls) : null,
       selectionRevision: s.selectionRevision + 1,
     };
@@ -560,6 +563,7 @@ export const bodyMock = {
       preferences = {
         ...preferences,
         lastUsed: {
+          cardId: next.cardId,
           characterId: id,
           controls: next.shape?.controls ?? null,
           usedAt: new Date().toISOString(),

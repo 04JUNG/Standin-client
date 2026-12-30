@@ -1,6 +1,6 @@
 import { validReferenceSource } from "./humanReference";
 import { bodyScopeSchema } from "./outputScope";
-import type { PoseCandidate } from "./pose.contract";
+import type { PersonResult, PoseCandidate } from "./pose.contract";
 import type { PreviewCandidate } from "./posePresentation";
 
 // Keep these inputs identical between the cards and their large preview.
@@ -38,4 +38,13 @@ export function candidateReferenceUrl(candidate?: PoseCandidate, presentation?: 
   if (poster.endsWith("/poster") && validReferenceSource(fromOwned, true)) return fromOwned;
   const source = poster.replace(/\/poster\?/, "/poster-source?");
   return validReferenceSource(source, false) ? source : undefined;
+}
+
+export function presentationFor(person: PersonResult, item?: PoseCandidate, always = false) {
+  const p = person.posePresentation;
+  return p && item && (always || item.manualExportAllowed)
+    ? [...p.library_candidates, ...p.review_candidates, ...p.generated_candidates].find(
+        (c) => c.candidate_id === item.id,
+      )
+    : undefined;
 }

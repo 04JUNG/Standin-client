@@ -51,6 +51,22 @@ describe("character-relative hand selection", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "닫기" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
+  it("keeps search open while switching sides and can apply both in a single request", () => {
+    const change = mount();
+    fireEvent.click(screen.getByRole("button", { name: /왼손 · 힘 뺀 손/ }));
+    const dialog = within(screen.getByRole("dialog"));
+    const input = dialog.getByRole("textbox");
+    fireEvent.change(input, { target: { value: "주먹" } });
+    fireEvent.click(dialog.getByRole("button", { name: /오른손/ }));
+    expect(input).toHaveValue("주먹");
+    expect(change).not.toHaveBeenCalled();
+    fireEvent.click(dialog.getByRole("button", { name: "주먹" }));
+    expect(change).toHaveBeenLastCalledWith(selection, { right: "fist" });
+    fireEvent.click(dialog.getByRole("button", { name: /양손/ }));
+    fireEvent.click(dialog.getByRole("button", { name: "주먹" }));
+    expect(change).toHaveBeenLastCalledWith(selection, { left: "fist", right: "fist" });
+    expect(change).toHaveBeenCalledTimes(2);
+  });
   it("filters by description and has a visible empty state", () => {
     mount();
     fireEvent.click(screen.getByRole("button", { name: /오른손 · 편 손/ }));

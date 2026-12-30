@@ -13,7 +13,7 @@ export function referenceSurface(
   text: string,
   skin?: FingerSkin,
   corrections?: Correctives,
-) {
+): ReturnType<typeof referenceMesh> & { palms?: { left?: THREE.Vector3; right?: THREE.Vector3 } } {
   let base = referencePose(template, text, !!corrections);
   // The reviewed geometry already includes the authored shoulder placement.
   // Applying the neutral-rig drivers would rebuild those sockets again.
@@ -34,7 +34,17 @@ export function referenceSurface(
     const uv = template.meshes[i].uv;
     if (uv) (child as THREE.Mesh).geometry.userData.previewCornerUv = uv;
   }
-  return surface;
+  // Use the same posed hand transforms as the mesh, including source wrist rotation.
+  function palm(role: string) {
+    const i = template.joints.findIndex((j) => j.role === role);
+    if (i < 0) return;
+    const joint = template.joints[i];
+    return new THREE.Vector3()
+      .fromArray(joint.head)
+      .lerp(new THREE.Vector3().fromArray(joint.tail), 0.7)
+      .applyMatrix4((fingers?.matrices ?? base.matrices)[i]);
+  }
+  return { ...surface, palms: { left: palm("hand.L"), right: palm("hand.R") } };
 }
 
 export function referenceSurfaceCamera(

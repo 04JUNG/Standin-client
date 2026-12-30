@@ -22,6 +22,7 @@ export function InteractivePose({
   viewKey,
   large = false,
   rotationOnly = false,
+  onProject,
   showControls = true,
   showExpandButton = false,
   onExpand,
@@ -40,6 +41,7 @@ export function InteractivePose({
   viewKey: string;
   large?: boolean;
   rotationOnly?: boolean;
+  onProject?: (camera: THREE.Camera) => void;
   renderLayer?: number;
   appearance?: import("./renderer").PreviewAppearance;
   showControls?: boolean;
@@ -47,6 +49,8 @@ export function InteractivePose({
   onExpand?: () => void;
   onFrame?: (element: HTMLElement) => void;
 }) {
+  const project = useRef(onProject);
+  project.current = onProject;
   const width = useRef(outlineWidth);
   width.current = outlineWidth;
   useEffect(() => invalidate(), [outlineWidth]);
@@ -102,7 +106,9 @@ export function InteractivePose({
             observation: () => observation.current,
             layer: renderLayer ?? (large ? 1 : 0),
             appearance: () => style.current,
-            ready() {
+            background: project.current ? "#eef1f4" : undefined,
+            ready(camera) {
+              if (camera) project.current?.(camera);
               if (first) {
                 first = false;
                 setStatus("ready");
@@ -215,7 +221,7 @@ export function InteractivePose({
           if (large) e.preventDefault();
         }}
         onWheel={
-          large
+          large && !onProject
             ? (e) => {
                 e.stopPropagation();
                 update((o) => ({
@@ -233,7 +239,7 @@ export function InteractivePose({
             ArrowDown: [0, -0.12],
           };
           const d = directions[event.key];
-          if (d) {
+          if (d && !onProject) {
             event.preventDefault();
             update((o) =>
               event.shiftKey && large && !rotationOnly
@@ -256,11 +262,13 @@ export function InteractivePose({
         }}
       />
       <span id={controlId} className="sr-only">
-        {rotationOnly
-          ? "드래그 또는 방향키로 회전. R로 처음 시점. 휠 또는 +와 -로 확대·축소"
-          : large
-            ? "모델을 잡고 위아래로 이동, 좌우로 회전. 방향키로 회전, R로 처음 시점. 휠 또는 +와 -로 확대·축소, Shift와 드래그로 이동"
-            : "방향키로 회전, R로 처음 시점, Enter로 크게 보기"}
+        {onProject
+          ? "드래그로 회전, R로 처음 시점. 위아래 방향키로 인물, 좌우 방향키로 포즈 전환"
+          : rotationOnly
+            ? "드래그 또는 방향키로 회전. R로 처음 시점. 휠 또는 +와 -로 확대·축소"
+            : large
+              ? "모델을 잡고 위아래로 이동, 좌우로 회전. 방향키로 회전, R로 처음 시점. 휠 또는 +와 -로 확대·축소, Shift와 드래그로 이동"
+              : "방향키로 회전, R로 처음 시점, Enter로 크게 보기"}
       </span>
       {(loading || status !== "ready") && (
         <div className="pointer-events-none absolute inset-0 z-[20]">
@@ -330,7 +338,7 @@ export function InteractivePose({
           )}
         </div>
       )}
-      {large && (
+      {large && !onProject && (
         <div className="absolute bottom-3 left-1/2 z-[20] flex -translate-x-1/2 items-center gap-3 rounded-lg border bg-surface-0 p-2 text-xs">
           <button
             type="button"

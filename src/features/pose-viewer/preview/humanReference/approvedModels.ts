@@ -19,16 +19,22 @@ async function readModel(gender: PreviewGender): Promise<ApprovedModel> {
   const expected = manifest[gender];
   const response = await fetch(urls[gender]);
   if (!response.ok) throw Error("미리보기 모델을 불러오지 못했습니다.");
-  const packed = await boundedReferenceBytes(response, expected.gzipBytes);
+  // Vite serves .json.gz with Content-Encoding: gzip. Fetch returns decoded
+  // bytes there, while the desktop asset protocol serves the packed file.
+  const decodedByBrowser = response.headers.get("Content-Encoding") === "gzip";
+  const bytes = await boundedReferenceBytes(
+    response,
+    decodedByBrowser ? expected.jsonBytes : expected.gzipBytes,
+  );
   if (
-    packed.length !== expected.gzipBytes ||
-    (await referenceDigest(packed)) !== expected.gzipSha256
+    !decodedByBrowser &&
+    (bytes.length !== expected.gzipBytes || (await referenceDigest(bytes)) !== expected.gzipSha256)
   )
     throw Error("미리보기 모델 파일이 변경되었습니다.");
-  const raw = gunzipSync(packed);
+  const raw = decodedByBrowser ? bytes : gunzipSync(bytes);
   if (raw.length !== expected.jsonBytes || (await referenceDigest(raw)) !== expected.jsonSha256)
     throw Error("미리보기 모델을 확인하지 못했습니다.");
-  // Both hashes above pin the complete finger payload as well as the body mesh.
+  // The verified JSON digest pins the complete finger payload as well as the body mesh.
   const decoded = JSON.parse(strFromU8(raw)) as ApprovedModel;
   const template = parseHumanTemplate(decoded.template, "full", expected);
   if (decoded.skin.joints.length !== 30 || decoded.skin.weights.length !== template.meshes.length)

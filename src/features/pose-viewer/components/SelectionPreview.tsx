@@ -1,4 +1,5 @@
 import "../pages/selectionWorkspace.css";
+import type { Camera, Vector3 } from "three";
 import { useMemo } from "react";
 import { CandidateAppearanceControls } from "./CandidateAppearanceControls";
 import { usePoseSelectionStore } from "../store/poseSelectionStore";
@@ -10,6 +11,7 @@ import { previewScope } from "../api/outputScope";
 import { InteractivePose } from "../interactive/InteractivePose";
 import {
   candidatePosterOptions,
+  presentationFor,
   candidateReferenceUrl,
   presentationPosterOptions,
 } from "../api/candidatePoster";
@@ -17,7 +19,9 @@ import { useDefaultPosePoster } from "../api/posePoster";
 import { useLocalPreview } from "../preview/humanReference/useLocalPreview";
 import { referenceSurfaceCamera } from "../preview/humanReference/surface";
 
+export type PalmPoints = { left?: { x: number; y: number }; right?: { x: number; y: number } };
 export function SelectionPreview({
+  onPalms,
   job,
   person,
   selectedId,
@@ -25,6 +29,7 @@ export function SelectionPreview({
   presentationPosters = false,
   renderLayer = 0,
 }: {
+  onPalms?: (points: PalmPoints) => void;
   job: string;
   person: PersonResult;
   selectedId?: string;
@@ -38,14 +43,7 @@ export function SelectionPreview({
   const outlineWidth = usePoseSelectionStore((s) => s.outlineByPerson[person.index] ?? 0);
   const skin = usePoseSelectionStore((s) => s.skinByPerson[person.index] ?? "default");
   const presentation = person.posePresentation;
-  const presentationCandidate =
-    presentation && (presentationPosters || candidate?.manualExportAllowed)
-      ? [
-          ...presentation.library_candidates,
-          ...presentation.review_candidates,
-          ...presentation.generated_candidates,
-        ].find((c) => c.candidate_id === candidate?.id)
-      : undefined;
+  const presentationCandidate = presentationFor(person, candidate, presentationPosters);
   const posterOptions = presentationCandidate
     ? presentationPosterOptions(
         presentationCandidate,
@@ -69,7 +67,8 @@ export function SelectionPreview({
   const { model, loading, failed, retry } = useLocalPreview({
     owner,
     binding,
-    url: entry && !entry.ready ? undefined : scopedUrl,
+    url:
+      entry && !entry.ready && !(onPalms && entry.selection?.resolvedBody) ? undefined : scopedUrl,
     source,
     scope,
     gender,
@@ -94,6 +93,53 @@ export function SelectionPreview({
   const posterImage = image ? (
     <img className="h-full w-full object-contain" src={image} alt={alt} />
   ) : undefined;
+  function project(camera: Camera) {
+    const point = (p?: Vector3) => {
+      const v = p?.clone().project(camera);
+      if (!v || Math.abs(v.x) > 1 || Math.abs(v.y) > 1 || Math.abs(v.z) > 1) return;
+      return { x: Math.round((1 + v.x) * 500) / 10, y: Math.round((1 - v.y) * 500) / 10 };
+    };
+    onPalms?.({ left: point(model?.palms?.left), right: point(model?.palms?.right) });
+  }
+  const stage = (
+    <div className={onPalms ? "relative h-full w-full" : "selection-preview-model"}>
+      {display.surface ? (
+        <InteractivePose
+          key={binding}
+          surface={display.surface}
+          viewKey={binding}
+          large
+          rotationOnly
+          showControls={!onPalms}
+          onProject={onPalms ? project : undefined}
+          renderLayer={renderLayer}
+          outlineWidth={outlineWidth}
+        />
+      ) : (
+        (posterImage ??
+        (candidate && (
+          <div
+            role="status"
+            className="flex h-full items-center justify-center p-4 text-center text-xs text-text-secondary"
+          >
+            {poster.isFetching || loading
+              ? "포즈 불러오는 중…"
+              : "포즈 미리보기를 표시할 수 없어요."}
+          </div>
+        )))
+      )}
+      {failed && !surface && (
+        <button
+          type="button"
+          className="absolute bottom-2 right-2 z-[20] rounded border bg-surface-0 px-3 py-1 text-xs"
+          onClick={() => void retry()}
+        >
+          3D 다시 시도
+        </button>
+      )}
+    </div>
+  );
+  if (onPalms) return stage;
   return (
     <section aria-label={`인물 ${person.index + 1} 큰 미리보기`} className="selection-preview">
       <div className="selection-preview-heading">
@@ -106,40 +152,7 @@ export function SelectionPreview({
         </div>
         <span className="text-[11px] text-text-secondary">인물 {person.index + 1}</span>
       </div>
-      <div className="selection-preview-model">
-        {display.surface ? (
-          <InteractivePose
-            key={binding}
-            surface={display.surface}
-            viewKey={binding}
-            large
-            rotationOnly
-            renderLayer={renderLayer}
-            outlineWidth={outlineWidth}
-          />
-        ) : (
-          (posterImage ??
-          (candidate && (
-            <div
-              role="status"
-              className="flex h-full items-center justify-center p-4 text-center text-xs text-text-secondary"
-            >
-              {poster.isFetching || loading
-                ? "포즈 불러오는 중…"
-                : "포즈 미리보기를 표시할 수 없어요."}
-            </div>
-          )))
-        )}
-        {failed && !surface && (
-          <button
-            type="button"
-            className="absolute bottom-2 right-2 z-[20] rounded border bg-surface-0 px-3 py-1 text-xs"
-            onClick={() => void retry()}
-          >
-            3D 다시 시도
-          </button>
-        )}
-      </div>
+      {stage}
       <div className="selection-preview-settings">
         {surface && (
           <p className="text-[11px] text-text-secondary">

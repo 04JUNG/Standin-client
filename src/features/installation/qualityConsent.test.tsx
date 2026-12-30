@@ -76,6 +76,26 @@ describe("optional quality consent", () => {
     expect(useAcquisitionChoiceStore.getState().mode(credentials.installationId)).toBe("allow");
     expect(useAcquisitionStore.getState().pending).toBe("meta-hook-a");
   });
+  it("keeps disclosures independent of consent and shows partial participation", async () => {
+    render(
+      <MemoryRouter>
+        <BetaConsentPage />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText(/필수 항목을 확인해 주세요 · 선택 0\/3/)).toBeVisible();
+    await userEvent.click(screen.getByText("품질 검토 항목과 보관 기간 자세히 보기"));
+    expect(screen.getByText(/자체 AI/)).toBeVisible();
+    expect(
+      screen.getAllByRole("checkbox").every((input) => !(input as HTMLInputElement).checked),
+    ).toBe(true);
+    await userEvent.click(screen.getByRole("checkbox", { name: /개인정보 수집/ }));
+    expect(screen.getByText(/한 항목만 선택해/)).toBeVisible();
+    expect(screen.getByText(/선택 1\/3/)).toBeVisible();
+    await userEvent.click(screen.getByRole("checkbox", { name: /입력 원고/ }));
+    expect(screen.queryByText(/한 항목만 선택해/)).toBeNull();
+    expect(screen.getByRole("button", { name: "선택한 항목만 동의하고 시작" })).toBeDisabled();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
   it("all checkboxes start unchecked and basic agreement alone permits registration", async () => {
     fetchMock.mockResolvedValue({ ...credentials, qualityConsent: NO_QUALITY_CONSENT });
     render(
