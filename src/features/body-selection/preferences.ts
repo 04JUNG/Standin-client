@@ -50,7 +50,9 @@ export function useBodyPickerVisibility() {
   const query = useBodyPreferences();
   const owner = useBodyOwner();
   const qc = useQueryClient();
+  const queryKey = bodyKeys.preferences(owner);
   const mutation = useMutation({
+    onMutate: () => qc.cancelQueries({ queryKey, exact: true }),
     mutationFn: async ({
       kind,
       id,
@@ -62,7 +64,7 @@ export function useBodyPickerVisibility() {
     }) => {
       if (useInstallationStore.getState().credentials?.installationId !== owner)
         throw new Error("installation changed");
-      const current = qc.getQueryData<BodyPreferences>(bodyKeys.preferences(owner)) ?? query.data;
+      const current = qc.getQueryData<BodyPreferences>(queryKey) ?? query.data;
       if (!current?.pickerVisibility) throw new Error("visibility preferences unavailable");
       return putPreferences(
         { pickerVisibility: changePickerVisibility(current, kind, id, included) },
@@ -71,13 +73,18 @@ export function useBodyPickerVisibility() {
     },
     onSuccess: (value) => {
       if (useInstallationStore.getState().credentials?.installationId !== owner) return;
-      qc.setQueryData(bodyKeys.preferences(owner), value);
+      qc.setQueryData<BodyPreferences>(queryKey, (current) =>
+        current && current.revision > value.revision ? current : value,
+      );
       if (isTauri())
         void emit("body-preferences-changed", { owner, revision: value.revision }).catch(
           () => undefined,
         );
     },
-    onError: () => void query.refetch(),
+    onError: () => {
+      if (useInstallationStore.getState().credentials?.installationId === owner)
+        void query.refetch();
+    },
   });
   return { supported: !!query.data?.pickerVisibility, mutation };
 }

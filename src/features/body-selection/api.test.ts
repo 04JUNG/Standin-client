@@ -3,7 +3,7 @@ import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import { webcrypto, createHash } from "node:crypto";
 import { Blob as NodeBlob } from "node:buffer";
 import { ApiError } from "@/shared/api/errors";
-import { getManifest, getOptions, getSelection, renderBodyCandidate } from "./api";
+import { getManifest, getOptions, getSelection, putPreferences, renderBodyCandidate } from "./api";
 import { downloadBodyReview, loadBodyReview } from "./review";
 import type { BodyManifest, BodySelection } from "./contract";
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
@@ -74,6 +74,47 @@ beforeEach(() => {
   vi.stubGlobal("Blob", NodeBlob);
 });
 afterEach(() => vi.unstubAllGlobals());
+
+it("uses the saved preference revision returned by the PUT without repeating the GET", async () => {
+  const pickerVisibility = { hiddenPresetIds: ["male-base"], hiddenCardIds: [] };
+  const saved = {
+    version: "body-preferences.v1",
+    scope: "installation",
+    mode: "last_used",
+    lastUsed: null,
+    pickerVisibility,
+    revision: 3,
+  };
+  fetcher.mockResolvedValueOnce(Response.json(saved));
+
+  expect(await putPreferences({ pickerVisibility }, 2)).toEqual(saved);
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  expect(fetcher).toHaveBeenCalledWith(
+    expect.stringMatching(/\/body-preferences$/),
+    expect.objectContaining({ method: "PUT" }),
+  );
+});
+
+it("aborts a body preference write when the server does not respond", async () => {
+  vi.useFakeTimers();
+  try {
+    fetcher.mockImplementation((_url, { signal }: RequestInit) => {
+      return new Promise((_resolve, reject) => {
+        signal?.addEventListener("abort", () => reject(signal.reason), { once: true });
+      });
+    });
+
+    const rejected = expect(putPreferences({ mode: "last_used" }, 2)).rejects.toHaveProperty(
+      "name",
+      "AbortError",
+    );
+    await vi.advanceTimersByTimeAsync(8_000);
+    await rejected;
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});
 
 function assetResponse(m: BodyManifest, type: string, data = "asset") {
   return new Response(data, {

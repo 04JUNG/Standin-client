@@ -62,6 +62,22 @@ export function BodyPreferencesPage() {
   const label = auto
     ? "인물에 맞춰 자동 추천"
     : (startCard?.name ?? (adjusted ? baseLabel + " (수정됨)" : baseLabel));
+  const visibility = picker.mutation;
+  function visibilityToggle(kind: "card" | "preset", id: string, label: string) {
+    if (!picker.supported) return undefined;
+    const request = visibility.variables;
+    const matchingRequest = request?.kind === kind && request.id === id ? request : undefined;
+    return (
+      <PickerToggle
+        name={label}
+        checked={pickerIncludes(value, kind, id)}
+        pendingIncluded={visibility.isPending ? matchingRequest?.included : undefined}
+        saveFailed={visibility.isError && !!matchingRequest}
+        disabled={visibility.isPending || change.isPending}
+        onChange={(included) => visibility.mutate({ kind, id, included })}
+      />
+    );
+  }
 
   return (
     <AppShell title="체형 커스텀">
@@ -171,18 +187,7 @@ export function BodyPreferencesPage() {
                     change.mutateAsync({ op: "update", cardId: card.cardId, name: next })
                   }
                   onDelete={() => setDeleting(card)}
-                  pickerToggle={
-                    picker.supported ? (
-                      <PickerToggle
-                        name={card.name}
-                        checked={pickerIncludes(value, "card", card.cardId)}
-                        disabled={picker.mutation.isPending || change.isPending}
-                        onChange={(included) =>
-                          picker.mutation.mutate({ kind: "card", id: card.cardId, included })
-                        }
-                      />
-                    ) : undefined
-                  }
+                  pickerToggle={visibilityToggle("card", card.cardId, card.name)}
                 />
               ))}
             </div>
@@ -238,18 +243,11 @@ export function BodyPreferencesPage() {
                     !adjusted &&
                     look.characterId === start?.characterId
                   }
-                  pickerToggle={
-                    picker.supported ? (
-                      <PickerToggle
-                        name={look.displayName ?? "기본 체형"}
-                        checked={pickerIncludes(value, "preset", look.characterId)}
-                        disabled={picker.mutation.isPending || change.isPending}
-                        onChange={(included) =>
-                          picker.mutation.mutate({ kind: "preset", id: look.characterId, included })
-                        }
-                      />
-                    ) : undefined
-                  }
+                  pickerToggle={visibilityToggle(
+                    "preset",
+                    look.characterId,
+                    look.displayName ?? "기본 체형",
+                  )}
                   onCustomize={
                     look.shape
                       ? () =>
@@ -266,11 +264,6 @@ export function BodyPreferencesPage() {
         {(catalog.isError || catalog.data?.origin === "fallback") && (
           <p role="alert" className="text-xs text-text-secondary">
             사용 가능한 체형 목록을 확인하지 못했습니다.
-          </p>
-        )}
-        {picker.mutation.isError && (
-          <p role="alert" className="text-xs text-brand-coral">
-            표시 설정을 저장하지 못했어요. 다시 시도해 주세요.
           </p>
         )}
       </div>
@@ -505,26 +498,42 @@ function PresetTile({
 function PickerToggle({
   name,
   checked,
+  pendingIncluded,
+  saveFailed,
   disabled,
   onChange,
 }: {
   name: string;
   checked: boolean;
+  pendingIncluded?: boolean;
+  saveFailed: boolean;
   disabled: boolean;
   onChange(included: boolean): void;
 }) {
   return (
-    <label className="mt-auto flex min-h-9 items-center gap-2 border-t border-border pt-2 text-xs text-text-secondary">
-      <input
-        type="checkbox"
-        checked={checked}
-        disabled={disabled}
-        onChange={(event) => onChange(event.target.checked)}
-        aria-label={`${name} 체형 더보기에 표시`}
-        className="h-4 w-4 accent-brand-coral"
-      />
-      체형 더보기에 표시
-    </label>
+    <div className="mt-auto min-h-9 border-t border-border pt-2 text-xs text-text-secondary">
+      <label className="flex items-center gap-2">
+        <input
+          type="checkbox"
+          checked={pendingIncluded ?? checked}
+          disabled={disabled}
+          onChange={(event) => onChange(event.target.checked)}
+          aria-label={`${name} 체형 더보기에 표시`}
+          className="h-4 w-4 shrink-0 accent-brand-coral"
+        />
+        체형 더보기에 표시
+      </label>
+      {pendingIncluded !== undefined && (
+        <p role="status" className="mt-1">
+          저장 중…
+        </p>
+      )}
+      {saveFailed && (
+        <p role="alert" className="mt-1 text-brand-coral">
+          표시 설정을 저장하지 못했어요. 다시 시도해 주세요.
+        </p>
+      )}
+    </div>
   );
 }
 

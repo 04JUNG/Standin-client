@@ -1,5 +1,5 @@
 import { createElement, type ReactNode } from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, expect, it, vi } from "vitest";
 import { BodyPreferencesPage } from "./BodyPreferencesPage";
@@ -19,21 +19,11 @@ const spec: ShapeSpec = {
   controls: [{ key: "height", min: 150, max: 190, step: 1, default: 175 }],
 };
 
-vi.mock("./preferences", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./preferences")>()),
-  useBodyPreferences: () => ({
-    data: prefs.current,
-    isPending: false,
-    isError: false,
-    refetch: vi.fn(),
-  }),
-}));
 vi.mock("./hooks", () => ({ useBodyOwner: () => "preview-test" }));
 vi.mock("./api", () => ({
   bodyKeys: { preferences: () => ["body-preferences"] },
   putPreferences,
   changeCard,
-  // useBodyCards는 같은 모듈 안의 조회를 쓰므로 API 쪽에서 값을 준다.
   getPreferences: async () => prefs.current,
 }));
 vi.mock("./LiveBodyView", () => ({
@@ -88,10 +78,12 @@ const base = (over: Partial<BodyPreferences> = {}): BodyPreferences => ({
   ...over,
 });
 function show() {
+  const client = new QueryClient();
+  client.setQueryData(["body-preferences"], prefs.current);
   render(
     createElement(
       QueryClientProvider,
-      { client: new QueryClient() },
+      { client },
       createElement(BodyPreferencesPage),
     ),
   );
@@ -107,7 +99,8 @@ it("offers separate visibility controls for saved cards and presets without dele
   );
   show();
   expect(await screen.findByRole("checkbox", { name: "기본형 체형 더보기에 표시" })).toBeChecked();
-  fireEvent.click(screen.getByRole("checkbox", { name: "주인공 A 체형 더보기에 표시" }));
+  const toggle = screen.getByRole("checkbox", { name: "주인공 A 체형 더보기에 표시" });
+  fireEvent.click(toggle);
   await waitFor(() =>
     expect(putPreferences).toHaveBeenCalledWith(
       { pickerVisibility: { hiddenPresetIds: [], hiddenCardIds: ["card_1"] } },
@@ -117,6 +110,35 @@ it("offers separate visibility controls for saved cards and presets without dele
   expect(changeCard).not.toHaveBeenCalled();
   expect(navigate).not.toHaveBeenCalled();
   expect(screen.getByRole("button", { name: "주인공 A 삭제" })).toBeInTheDocument();
+  await waitFor(() => expect(toggle).toBeEnabled());
+  expect(toggle).not.toBeChecked();
+});
+
+it("shows the requested visibility immediately and restores the last saved value on failure", async () => {
+  useInstallationStore.setState({
+    credentials: { installationId: "preview-test", deviceToken: "test", consentVersion: "test" },
+  });
+  prefs.current = base({ pickerVisibility: { hiddenPresetIds: [], hiddenCardIds: ["card_1"] } });
+  let rejectSave!: (error: Error) => void;
+  putPreferences.mockReturnValue(
+    new Promise((_resolve, reject) => {
+      rejectSave = reject;
+    }),
+  );
+  show();
+  const toggle = await screen.findByRole("checkbox", { name: "주인공 A 체형 더보기에 표시" });
+  expect(toggle).not.toBeChecked();
+
+  fireEvent.click(toggle);
+  expect(await screen.findByText("저장 중…")).toBeVisible();
+  expect(toggle).toBeChecked();
+
+  await act(async () => rejectSave(new Error("timeout")));
+  expect(
+    await screen.findByText("표시 설정을 저장하지 못했어요. 다시 시도해 주세요."),
+  ).toBeVisible();
+  expect(toggle).not.toBeChecked();
+  expect(toggle).toBeEnabled();
 });
 
 it("removes internal CSP presets from management but retains saved personal cards based on them", async () => {

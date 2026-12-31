@@ -76,12 +76,20 @@ export async function putPreferences(
   revision: number,
 ) {
   if (bodyMockEnabled()) return bodyMock.putPreferences(value);
-  await apiFetch("/v1/installations/current/body-preferences", {
-    auth: false,
-    method: "PUT",
-    body: { ...value, expectedRevision: revision, mutationId: crypto.randomUUID() },
-  });
-  return getPreferences();
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8_000);
+  try {
+    return preferencesSchema.parse(
+      await apiFetch("/v1/installations/current/body-preferences", {
+        auth: false,
+        method: "PUT",
+        body: { ...value, expectedRevision: revision, mutationId: crypto.randomUUID() },
+        signal: controller.signal,
+      }),
+    );
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 /** 카드 바꾸기. 응답은 설정 전체(새 revision). */
 export type CardChange =
