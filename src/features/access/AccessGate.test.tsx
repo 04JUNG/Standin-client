@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { AccessGate } from "./AccessGate";
+import { AiTokensSection } from "@/features/settings/components/AiTokensSection";
+import { SidebarTokenBalance } from "@/shared/components/SidebarTokenBalance";
 import { apiFetch } from "@/shared/api/client";
 import { ApiError, networkError } from "@/shared/api/errors";
 import { useAccessStore } from "@/shared/stores/accessStore";
@@ -152,4 +154,80 @@ it("an authentication error arriving after unmount cannot restore credentials", 
   view.unmount();
   await act(async () => reject(new ApiError(401, "INVALID_INSTALLATION", "late")));
   expect(reloadCredentials).not.toHaveBeenCalled();
+});
+
+const supporter = { required: true, allowed: true, role: "supporter", codeRegistered: true };
+const tokens = { period: "2026-12", remaining: 183.000001, monthly: 150, used: 1.999999 };
+
+function renderBalance() {
+  render(
+    <AccessGate>
+      <SidebarTokenBalance />
+      <AiTokensSection />
+    </AccessGate>,
+  );
+}
+
+it("shows the adjusted balance after redemption and the next Korean midnight across years", async () => {
+  vi.mocked(apiFetch)
+    .mockResolvedValueOnce({ required: true, allowed: false, role: null })
+    .mockResolvedValueOnce({ ...supporter, tokens });
+  renderBalance();
+  fireEvent.change(await screen.findByLabelText("이용 코드"), { target: { value: "test-code" } });
+  fireEvent.click(screen.getByRole("button", { name: "코드 등록" }));
+  expect(await screen.findByText("남은 토큰 183.000001개")).toBeInTheDocument();
+  expect(screen.getByText("월 기본 지급 150개 · 이번 달 사용 1.999999개")).toBeInTheDocument();
+  expect(screen.getByRole("region", { name: "내 AI 토큰" })).toHaveTextContent("183.000001");
+  for (const label of ["1월 1일 00:00", "2027년 1월 1일 00:00"]) {
+    expect(screen.getByText(label)).toHaveAttribute("datetime", "2027-01-01T00:00:00+09:00");
+  }
+  expect(apiFetch).toHaveBeenCalledTimes(2);
+});
+
+it("updates both views on refresh and focus, including zero and a new billing period", async () => {
+  vi.mocked(apiFetch)
+    .mockResolvedValueOnce({ ...supporter, tokens })
+    .mockResolvedValueOnce({ ...supporter, tokens: { ...tokens, remaining: 0 } })
+    .mockResolvedValueOnce({
+      ...supporter,
+      tokens: { ...tokens, period: "2028-02", remaining: 150, used: 0 },
+    });
+  renderBalance();
+  fireEvent.click(await screen.findByRole("button", { name: "AI 토큰 새로고침" }));
+  expect(await screen.findByText("남은 토큰 0개")).toBeInTheDocument();
+  expect(screen.getByText("0")).toBeInTheDocument();
+  fireEvent(window, new Event("focus"));
+  expect(await screen.findByText("남은 토큰 150개")).toBeInTheDocument();
+  expect(screen.getByText("150")).toBeInTheDocument();
+  expect(screen.getByText("2028년 3월 1일 00:00")).toHaveAttribute(
+    "datetime", "2028-03-01T00:00:00+09:00",
+  );
+  expect(apiFetch).toHaveBeenCalledTimes(3);
+});
+
+it.each([undefined, { ...tokens, period: "2026-13" }])(
+  "keeps access without inventing a balance for missing or invalid token data (%j)",
+  async (value) => {
+    vi.mocked(apiFetch).mockResolvedValueOnce({ ...supporter, tokens: value });
+    renderBalance();
+    expect(await screen.findByText("토큰 잔액을 확인할 수 없어요.")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "내 AI 토큰" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/다음 초기화/)).not.toBeInTheDocument();
+  },
+);
+
+it("removes a previous balance on an operator switch or access revocation", async () => {
+  vi.mocked(apiFetch)
+    .mockResolvedValueOnce({ ...supporter, tokens })
+    .mockResolvedValueOnce({ ...supporter, role: "operator", tokens })
+    .mockResolvedValueOnce({ ...supporter, allowed: false, tokens });
+  renderBalance();
+  await screen.findByText("남은 토큰 183.000001개");
+  fireEvent(window, new Event("focus"));
+  await screen.findByText("개발자 기기는 토큰을 차감하지 않아요.");
+  expect(screen.queryByText(/183\.000001/)).not.toBeInTheDocument();
+  fireEvent(window, new Event("focus"));
+  await screen.findByText("이용 권한이 종료되었습니다");
+  expect(screen.queryByText("AI 토큰")).not.toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "내 AI 토큰" })).not.toBeInTheDocument();
 });

@@ -18,6 +18,7 @@ import { useTourStore } from "@/shared/stores/tourStore";
 import { tourAnchor } from "@/shared/lib/tourAnchor";
 import { GlobalShortcutAlert } from "./GlobalShortcutAlert";
 import { ShortcutCheatSheet } from "./ShortcutCheatSheet";
+import { SidebarTokenBalance } from "./SidebarTokenBalance";
 
 type NavItem = {
   to: string;
@@ -105,6 +106,7 @@ export function AppShell({ title, headerRight, children, focusMode }: AppShellPr
               ),
             )}
           </nav>
+          <SidebarTokenBalance />
           {env.useMockApi && (
             <div className="px-4 py-3">
               <span className="rounded bg-brand-coral/20 px-2 py-1 text-[11px] font-semibold text-brand-coral">

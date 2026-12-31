@@ -11,6 +11,7 @@ import { ExportFormatSection } from "../components/ExportFormatSection";
 import { SaveFolderSection } from "../components/SaveFolderSection";
 import { ShortcutSettingsSection } from "../components/ShortcutSettingsSection";
 import { ScreenPermissionSection } from "../components/ScreenPermissionSection";
+import { AiTokensSection } from "../components/AiTokensSection";
 
 export function SettingsPage() {
   const installationId = useInstallationStore((state) => state.credentials?.installationId);
@@ -38,6 +39,7 @@ export function SettingsPage() {
   return (
     <AppShell title="설정">
       <div className="mx-auto flex max-w-[640px] flex-col gap-8">
+        <AiTokensSection />
         <ScreenPermissionSection />
         <SaveFolderSection />
         <ExportFormatSection />

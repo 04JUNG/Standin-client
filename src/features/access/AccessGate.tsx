@@ -4,6 +4,7 @@ import { useInstallationStore } from "@/features/installation/installationStore"
 import { apiFetch } from "@/shared/api/client";
 import { messageOf } from "@/shared/api/errors";
 import { env } from "@/shared/lib/env";
+import { AiTokensContext, aiTokensSchema } from "@/shared/lib/aiTokens";
 import { useAccessStore } from "@/shared/stores/accessStore";
 import { Button } from "@/shared/components/Button";
 import { accessCheckDiagnostic, accessCheckMessage, isInstallationAuthenticationError } from "./accessErrors";
@@ -14,6 +15,8 @@ const statusSchema = z.object({
   role: z.enum(["operator", "supporter"]).nullable(),
   codeRegistered: z.boolean().default(false),
   showBetaEndedNotice: z.boolean().default(false),
+  // A missing balance must not invalidate an otherwise valid access response.
+  tokens: aiTokensSchema.nullable().catch(null),
 });
 const accessPath = "/v1/installations/current/access";
 
@@ -25,7 +28,9 @@ export function AccessGate({ children }: { children: ReactNode }) {
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [redeeming, setRedeeming] = useState(false);
-  const [status, setStatus] = useState<z.infer<typeof statusSchema> | null>(null);
+  const [status, setStatus] = useState<
+    (z.infer<typeof statusSchema> & { installation: typeof installation }) | null
+  >(null);
   const [noticeAccepted, setNoticeAccepted] = useState(false);
   const generation = useRef(0);
   const mock = env.useMockApi && !env.isProduction;
@@ -48,7 +53,7 @@ export function AccessGate({ children }: { children: ReactNode }) {
       }
       const status = statusSchema.parse(response);
       if (request !== generation.current) return;
-      setStatus(status);
+      setStatus({ ...status, installation });
       useAccessStore.getState().setPhase(status.allowed ? "allowed" : "blocked");
       setError("");
     } catch (cause) {
@@ -58,7 +63,7 @@ export function AccessGate({ children }: { children: ReactNode }) {
         useAccessStore.getState().setPhase("unavailable");
       }
     }
-  }, [reloadCredentials]);
+  }, [installation, reloadCredentials]);
 
   useEffect(() => {
     useAccessStore.getState().setPhase("unknown");
@@ -92,7 +97,7 @@ export function AccessGate({ children }: { children: ReactNode }) {
       }));
       if (request !== generation.current) return;
       setCode("");
-      setStatus(status);
+      setStatus({ ...status, installation });
       useAccessStore.getState().setPhase(status.allowed ? "allowed" : "blocked");
     } catch (cause) {
       if (request === generation.current) setError(messageOf(cause, "코드를 등록하지 못했어요. 잠시 후 다시 시도해 주세요."));
@@ -101,7 +106,14 @@ export function AccessGate({ children }: { children: ReactNode }) {
     }
   }
 
-  if (!registered || mock || phase === "allowed") return <>{children}</>;
+  if (!registered || mock) return <>{children}</>;
+  if (phase === "allowed") {
+    const account =
+      status?.allowed && status.installation === installation && status.role
+        ? { role: status.role, tokens: status.role === "supporter" ? status.tokens : null, refresh }
+        : null;
+    return <AiTokensContext.Provider value={account}>{children}</AiTokensContext.Provider>;
+  }
   return (
     <main className="flex h-screen items-center justify-center overflow-y-auto bg-surface-1 p-6 text-text-primary">
       <section className="w-full max-w-md rounded-2xl border border-border bg-surface-0 p-7">
