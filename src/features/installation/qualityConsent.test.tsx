@@ -82,9 +82,16 @@ describe("optional quality consent", () => {
         <BetaConsentPage />
       </MemoryRouter>,
     );
-    expect(screen.getByText(/필수 항목을 확인해 주세요 · 선택 0\/3/)).toBeVisible();
-    await userEvent.click(screen.getByText("품질 검토 항목과 보관 기간 자세히 보기"));
+    expect(screen.getByText(/필수 동의 필요 · 선택 0\/3/)).toBeVisible();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByText(/자체 AI/)).toBeNull();
+    const details = screen.getByRole("button", { name: /개인정보 수집·이용 자세히 보기/ });
+    await userEvent.click(details);
+    expect(screen.getByRole("dialog", { name: /개인정보 수집·이용/ })).toBeVisible();
     expect(screen.getByText(/자체 AI/)).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    expect(details).toHaveFocus();
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(
       screen.getAllByRole("checkbox").every((input) => !(input as HTMLInputElement).checked),
     ).toBe(true);
@@ -94,6 +101,48 @@ describe("optional quality consent", () => {
     await userEvent.click(screen.getByRole("checkbox", { name: /입력 원고/ }));
     expect(screen.queryByText(/한 항목만 선택해/)).toBeNull();
     expect(screen.getByRole("button", { name: "선택한 항목만 동의하고 시작" })).toBeDisabled();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+  it("keeps the legal links, license, ad measurement and aggregate disclosures separate from consent", async () => {
+    render(
+      <MemoryRouter>
+        <BetaConsentPage />
+      </MemoryRouter>,
+    );
+    const boxes = screen.getAllByRole("checkbox");
+    expect(boxes).toHaveLength(4);
+    await userEvent.click(boxes[0]);
+    await userEvent.click(boxes[3]);
+    const notices = [
+      [/이용약관.*자세히 보기/, /만료일은 연장되지/],
+      [/입력 원고.*자세히 보기/, /열람·복제·분석/],
+      [/광고 유입.*자세히 보기/, /Google·Meta/],
+      [/집계 안내/, /개별 삭제할 수 없습니다/],
+    ];
+    for (const [index, [name, copy]] of notices.entries()) {
+      const trigger = screen.getByRole("button", { name });
+      await userEvent.click(trigger);
+      expect(screen.getByRole("dialog")).toHaveTextContent(copy);
+      if (index === 0) {
+        for (const link of [
+          "이용약관",
+          "콘텐츠 라이선스",
+          "개인정보처리방침",
+          "오픈베타 운영정책",
+        ]) {
+          expect(screen.getByRole("button", { name: link })).toBeVisible();
+        }
+      }
+      await userEvent.click(screen.getByRole("button", { name: "닫기" }));
+      expect(trigger).toHaveFocus();
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(boxes.map((input) => (input as HTMLInputElement).checked)).toEqual([
+        true,
+        false,
+        false,
+        true,
+      ]);
+    }
     expect(fetchMock).not.toHaveBeenCalled();
   });
   it("all checkboxes start unchecked and basic agreement alone permits registration", async () => {
@@ -133,7 +182,7 @@ describe("optional quality consent", () => {
         <BetaConsentPage />
       </MemoryRouter>,
     );
-    expect(screen.getByText(/전체 동의에는 필수 약관과 선택 항목/)).toBeVisible();
+    expect(screen.getByText(/전체 동의 시 선택 항목 3개/)).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: "전체 동의하고 시작" }));
     await waitFor(() => expect(useInstallationStore.getState().status).toBe("registered"));
     expect(fetchMock).toHaveBeenCalledWith(
@@ -155,7 +204,7 @@ describe("optional quality consent", () => {
     );
     await userEvent.click(screen.getByRole("checkbox", { name: /필수/ }));
     await userEvent.click(
-      screen.getByRole("checkbox", { name: /설치별 광고 유입·사용 이력 연결/ }),
+      screen.getByRole("checkbox", { name: /광고 유입 경로와 앱 이용 기록 연결/ }),
     );
     await userEvent.click(screen.getByRole("button", { name: "선택한 항목만 동의하고 시작" }));
     await waitFor(() => expect(useInstallationStore.getState().status).toBe("registered"));

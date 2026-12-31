@@ -1,20 +1,82 @@
-import { useState } from "react";
+import { useId, useState } from "react";
+import { ChevronRight } from "lucide-react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { Button } from "@/shared/components/Button";
 import { windowModeService } from "@/features/bar/api/windowMode.service";
 import { captureService } from "@/features/capture/api/capture.service";
 import { useInstallationStore } from "./installationStore";
-import { QualityConsentFields } from "./QualityConsentFields";
 import type { QualityChoices } from "./qualityConsentStore";
-import { env } from "@/shared/lib/env";
-import { openExternal } from "@/shared/lib/openExternal";
-import { AcquisitionConsentFields } from "./AcquisitionConsentFields";
+import { ConsentDetails, type ConsentTopic } from "./ConsentDetails";
+
+function ConsentRow({
+  title,
+  summary,
+  checked,
+  onChange,
+  required = false,
+  disabled,
+  details,
+}: {
+  title: string;
+  summary: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  required?: boolean;
+  disabled: boolean;
+  details: Exclude<ConsentTopic, "counts">;
+}) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  return (
+    <li className="flex items-center gap-3">
+      <label className="flex flex-1 cursor-pointer items-start gap-3 py-3.5 [@media(min-height:690px)]:py-4 [@media(max-height:580px)]:py-2 has-[:disabled]:cursor-wait">
+        <input
+          type="checkbox"
+          checked={checked}
+          disabled={disabled}
+          onChange={(e) => onChange(e.currentTarget.checked)}
+          aria-labelledby={id}
+          aria-describedby={id + "-summary"}
+          className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer accent-brand-ink disabled:cursor-wait"
+        />
+        <span>
+          <span id={id} className="block text-base font-semibold leading-6">
+            <span
+              className={
+                required
+                  ? "mr-2 text-sm font-bold text-[#bc3b28] dark:text-brand-coral"
+                  : "mr-2 text-sm font-medium text-text-secondary"
+              }
+            >
+              {required ? "필수" : "선택"}
+            </span>
+            {title}
+          </span>
+          <span id={id + "-summary"} className="mt-1 block text-sm leading-5 text-text-secondary">
+            {summary}
+          </span>
+        </span>
+      </label>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        aria-label={title + " 자세히 보기"}
+        onClick={() => setOpen(true)}
+        className="flex min-h-10 shrink-0 items-center gap-1 rounded-md px-2 text-sm font-medium text-text-secondary hover:bg-surface-2 hover:text-text-primary"
+      >
+        자세히 보기 <ChevronRight aria-hidden size={16} />
+      </button>
+      {open && <ConsentDetails title={title} topic={details} onClose={() => setOpen(false)} />}
+    </li>
+  );
+}
 
 export function BetaConsentPage() {
   const navigate = useNavigate();
   const status = useInstallationStore((state) => state.status);
   const error = useInstallationStore((state) => state.error);
   const register = useInstallationStore((state) => state.register);
+  const [showCounts, setShowCounts] = useState(false);
   const [accepted, setAccepted] = useState(false);
   const [acquisition, setAcquisition] = useState(false);
   const [quality, setQuality] = useState<QualityChoices>({
@@ -51,152 +113,128 @@ export function BetaConsentPage() {
   const optionalCount =
     Number(quality.personalData) + Number(quality.contentLicense) + Number(acquisition);
 
+  const partialReview = quality.personalData !== quality.contentLicense;
   return (
-    <main data-replay-private className="flex h-full flex-col bg-brand-paper text-text-primary">
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-[1100px] px-5 py-3 min-[1100px]:py-5">
-          <h1 className="text-xl font-bold">Standin 오픈베타 시작하기</h1>
-          <p className="mt-1 text-sm text-text-secondary">
-            필수 항목 1개만 동의해도 분석과 내보내기를 이용할 수 있어요.
-          </p>
-          <div className="mt-3 grid items-start gap-4 min-[1100px]:mt-5 min-[880px]:grid-cols-2">
-            <section
-              aria-labelledby="required-title"
-              className="rounded-xl border border-border bg-surface-0 p-4"
+    <main
+      data-replay-private
+      className="flex h-full flex-col overflow-hidden bg-surface-0 text-text-primary [word-break:keep-all]"
+    >
+      <div className="mx-auto my-auto flex max-h-full w-full max-w-[760px] flex-col px-6 py-5 [@media(max-height:580px)]:py-3">
+        <div className="min-h-0 overflow-y-auto px-1">
+          <header className="border-b border-border pb-5 [@media(max-height:580px)]:pb-3">
+            <h1 className="flex items-center gap-2.5 text-2xl font-bold tracking-tight">
+              <img src="/favicon_circle.svg" className="h-7 w-7" alt="" />
+              약관 및 개인정보 동의
+            </h1>
+            <p className="mt-2 text-[15px] leading-6 text-text-secondary">
+              필수 항목만 동의해도 분석과 내보내기를 쓸 수 있어요. 선택 동의는 설정에서 바꿀 수
+              있어요.
+            </p>
+          </header>
+          <ul aria-label="동의 항목" className="divide-y divide-border border-b border-border">
+            <ConsentRow
+              required
+              title="이용약관·콘텐츠 라이선스 동의 및 서비스 안내 확인"
+              summary="분석 시 서버와 외부 AI에 이미지를 보내요. 원본과 작업 이력은 최대 90일 보관해요."
+              checked={accepted}
+              onChange={setAccepted}
+              disabled={busy}
+              details="service"
+            />
+            <ConsentRow
+              title="품질 검토용 개인정보 수집·이용"
+              summary="원본은 최대 90일, 작업 기록 등 평가 정보는 최대 365일 보관해요."
+              checked={quality.personalData}
+              onChange={(personalData) => setQuality({ ...quality, personalData })}
+              disabled={busy}
+              details="personal"
+            />
+            <ConsentRow
+              title="품질 검토용 입력 원고 이용 허락"
+              summary="품질 검토 두 항목에 모두 동의해야 담당자가 원고를 열람·복제·분석할 수 있어요."
+              checked={quality.contentLicense}
+              onChange={(contentLicense) => setQuality({ ...quality, contentLicense })}
+              disabled={busy}
+              details="license"
+            />
+            <ConsentRow
+              title="광고 유입 경로와 앱 이용 기록 연결"
+              summary="광고 효과 측정을 위해 설치별 이용 기록을 최대 90일간 집계해요."
+              checked={acquisition}
+              onChange={setAcquisition}
+              disabled={busy}
+              details="acquisition"
+            />
+          </ul>
+          <aside
+            aria-label="소재별 건수 통계 안내"
+            className="flex flex-wrap items-center gap-x-2 pt-3 [@media(max-height:580px)]:pt-2 text-[13px] leading-5 text-text-secondary"
+          >
+            광고별 첫 실행·첫 분석 성공 건수는 동의 여부와 관계없이 집계해요. 원고와 설치 ID는
+            제외해요.
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              className="py-1 font-medium text-text-primary underline underline-offset-4"
+              onClick={() => setShowCounts(true)}
             >
-              <h2 id="required-title" className="mb-2 text-base font-bold">
-                필수 약관과 기본 서비스 안내
-              </h2>
-              <div className="space-y-2 text-sm leading-5 min-[1100px]:leading-6 text-text-secondary">
-                <p>
-                  분석을 요청하면 선택한 이미지가 서버와 외부 AI 제공자에게 전송됩니다. 기본 분석용
-                  원본은 업로드 후 최대 90일 또는 개별·전체 삭제 요청 처리 시점 중 먼저 도래하는
-                  때까지 보관합니다. 작업 결과와 이력도 최대 90일 보관하며 원본의 만료일을 연장하지
-                  않습니다.
-                </p>
-                <p>
-                  품질 검토에 동의하지 않아도 기본 분석·내보내기를 이용할 수 있으며, 담당자의 품질
-                  검토에는 사용하지 않습니다. 이용 권한이 있는 이미지만 제출해 주세요.
-                </p>
-                <div className="flex flex-wrap gap-x-3 gap-y-1 text-[13px]">
-                  {[
-                    ["terms", "이용약관"],
-                    ["content-license", "콘텐츠 라이선스"],
-                    ["privacy", "개인정보처리방침"],
-                    ["beta", "오픈베타 운영정책"],
-                  ].map(([slug, label]) => (
-                    <button
-                      key={slug}
-                      type="button"
-                      className="underline underline-offset-2"
-                      onClick={() => void openExternal(`${env.webBaseUrl}/legal/${slug}/`)}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <aside
-                aria-label="소재별 건수 통계 안내"
-                className="mt-3 rounded-lg bg-surface-1 p-2.5 text-[13px] leading-5 text-text-secondary"
-              >
-                <p>
-                  광고 소재별 첫 실행·첫 분석 성공 건수는 선택 동의와 별개로 집계해요. 설치·작업
-                  식별자와 원고는 보내지 않아요.
-                </p>
-                <details className="mt-2">
-                  <summary className="cursor-pointer font-semibold text-text-primary">
-                    소재별 건수 통계 안내
-                  </summary>
-                  <p className="mt-2">
-                    광고 랜딩에서 받은 전용 설치 파일은 포스터·영상 구분을 포함하므로, 새로 설치해
-                    그냥 실행해도 등록 후 첫 실행·첫 이미지 분석 성공 건수를 선택 동의와 별개로
-                    집계합니다. 일반 설치 파일은 등록 후 24시간 안에 광고의 앱 열기 링크를 누른
-                    경우에만 구분합니다. 설치·작업 식별자, 원고, 쿠키는 이 집계에 보내지 않으며
-                    Google·Meta에도 보내지 않습니다. 서버에는 날짜·소재·이벤트별 합계만 최대 90일
-                    보관합니다. 설치 파일의 소재 구분은 등록 전에는 첫 실행부터 최대 7일, 등록
-                    후에는 첫 분석 성공 또는 등록 후 7일까지 보관하고 만료 후 다음 실행 시
-                    삭제합니다.
-                  </p>
-                  <p className="mt-2">
-                    설치별 이용 이력을 광고와 연결하는 아래 선택 항목과는 별개입니다. 이미 합산한
-                    건수는 개인을 구분할 수 없어 개별 삭제할 수 없습니다. 자세한 처리 범위는{" "}
-                    <button
-                      type="button"
-                      className="underline underline-offset-2"
-                      onClick={() =>
-                        void openExternal(`${env.webBaseUrl}/legal/measurement/#campaign-counts`)
-                      }
-                    >
-                      측정 고지
-                    </button>
-                    에서 확인할 수 있습니다.
-                  </p>
-                </details>
-              </aside>
-              <label className="mt-3 flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3 text-sm font-semibold text-text-primary has-[:checked]:border-brand-ink">
-                <input
-                  type="checkbox"
-                  checked={accepted}
-                  onChange={(event) => setAccepted(event.target.checked)}
-                  disabled={busy}
-                  className="mt-0.5 h-4 w-4 shrink-0 accent-brand-ink"
-                />
-                [필수] 이용약관·콘텐츠 라이선스 약관에 동의하고 기본 서비스 처리 안내를
-                확인했습니다.
-              </label>
-            </section>
-            <section aria-labelledby="optional-title" className="min-w-0 space-y-3">
-              <h2 id="optional-title" className="text-base font-bold">
-                선택 항목{" "}
-                <span className="ml-2 text-sm font-normal text-text-secondary">
-                  나중에 설정에서 변경할 수 있어요.
-                </span>
-              </h2>
-              <QualityConsentFields compact value={quality} onChange={setQuality} disabled={busy} />
-              <AcquisitionConsentFields
-                compact
-                value={acquisition}
-                onChange={setAcquisition}
-                disabled={busy}
-              />
-            </section>
-          </div>
+              집계 안내
+            </button>
+          </aside>
+          {showCounts && (
+            <ConsentDetails
+              title="광고 소재별 건수 집계"
+              topic="counts"
+              onClose={() => setShowCounts(false)}
+            />
+          )}
         </div>
-      </div>
-      <footer className="shrink-0 border-t border-border bg-surface-0">
-        <div className="mx-auto max-w-[1100px] space-y-2 px-5 py-3">
+        <footer className="mt-5 shrink-0 space-y-3 px-1 [@media(max-height:580px)]:mt-3">
           {error && (
-            <p role="alert" className="text-sm text-brand-coral">
+            <p role="alert" className="text-sm text-[#bc3b28] dark:text-brand-coral">
               {error}
             </p>
           )}
-          <p className="text-xs leading-5 text-text-secondary" id="all-notice">
-            전체 동의에는 필수 약관과 선택 항목인 품질 검토용 개인정보·원고 이용, 설치별 광고
-            유입·사용 이력 연결이 모두 포함됩니다.
-          </p>
-          <div className="flex flex-wrap items-center gap-2">
-            <p role="status" className="mr-auto text-sm font-semibold">
-              {accepted ? "필수 동의 완료" : "필수 항목을 확인해 주세요"} · 선택 {optionalCount}/3
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <p role="status" className="font-semibold">
+              {accepted ? "필수 동의 완료" : "필수 동의 필요"} · 선택 {optionalCount}/3
+              {partialReview && (
+                <span className="ml-2 text-[13px] font-medium">
+                  한 항목만 선택해 품질 검토는 꺼져 있어요.
+                </span>
+              )}
             </p>
-            <Button variant="ghost" size="md" onClick={decline}>
+            <p className="text-[13px] text-text-secondary" id="all-notice">
+              전체 동의 시 선택 항목 3개 포함
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="ghost"
+              className="mr-auto -ml-3 focus-visible:ring-2 focus-visible:ring-brand-sky"
+              onClick={decline}
+            >
               종료
             </Button>
             <Button
               variant="secondary"
+              className="focus-visible:ring-2 focus-visible:ring-brand-sky"
               aria-describedby="all-notice"
               disabled={busy}
               onClick={() => void submit(true)}
             >
               전체 동의하고 시작
             </Button>
-            <Button disabled={!accepted || busy} onClick={() => void submit()}>
+            <Button
+              className="bg-brand-ink hover:bg-brand-canvas disabled:bg-surface-2 disabled:text-text-secondary disabled:opacity-100 focus-visible:ring-2 focus-visible:ring-brand-sky focus-visible:ring-offset-2"
+              disabled={!accepted || busy}
+              onClick={() => void submit()}
+            >
               {busy ? "등록 중…" : "선택한 항목만 동의하고 시작"}
             </Button>
           </div>
-        </div>
-      </footer>
+        </footer>
+      </div>
     </main>
   );
 }
