@@ -59,7 +59,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        platform: [windows-latest, macos-latest]
+        platform:
+          - windows-latest
+          # ARM 실행기가 배정되지 않아 취소된 경우에도 PR 재실행으로 macOS 검사를 끝낼 수 있다.
+          - ${{ github.event_name == 'pull_request' && github.run_attempt > 1 && 'macos-26-intel' || 'macos-latest' }}
     runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v4
@@ -81,6 +84,14 @@ jobs:
 
       - name: Test Rust
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked
+
+      # Intel에서는 위 테스트를 네이티브로 실행하고 Apple Silicon 대상도 검사하고 링크한다.
+      - name: Check and compile Apple Silicon tests on Intel
+        if: matrix.platform == 'macos-26-intel'
+        run: |
+          rustup target add aarch64-apple-darwin
+          cargo clippy --manifest-path src-tauri/Cargo.toml --locked --target aarch64-apple-darwin --all-targets -- -D warnings
+          cargo test --manifest-path src-tauri/Cargo.toml --locked --target aarch64-apple-darwin --no-run
 
   gate:
     name: PR checks

@@ -184,6 +184,8 @@ const sampledHeaderSchema = z.object({
   vertexCount: z.number().int().positive().max(MAX_VERTICES),
   faceCount: z.number().int().nonnegative(),
   basisCount: z.number().int().positive().max(MAX_BASIS),
+  /** mean이 중립 표면인 자산만 합성 후 국소 면 뒤집힘을 복구한다. */
+  guardFolds: z.boolean().optional(),
   coefCount: z.number().int().positive(),
   controls: z.record(z.object({ min: finite, max: finite, default: finite })),
   aliases: z.record(z.string()),

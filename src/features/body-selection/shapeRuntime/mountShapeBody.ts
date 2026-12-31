@@ -11,12 +11,23 @@ import { evaluateShape, type BlenderControls } from "./evaluate";
  * "내 체형" 박스의 실시간 3D. 캔버스 하나에 WebGL 컨텍스트 하나, 값이 바뀔 때만 그린다
  * (애니메이션 루프 없음). 같은 프레임에 여러 번 바뀌면 마지막 값만 계산한다.
  *
- * 화면 틀은 키 195cm·T 포즈 팔 너비가 들어가는 **고정 크기**다. 모델에 맞춰 확대하면 키를
- * 바꿔도 크기가 그대로 보이기 때문이다. Blender z-up → three y-up: (x, y, z) → (x, z, −y).
+ * 키 변화가 보이도록 기본 배율을 고정한다. 팔이 화면을 벗어날 때만 틀을 넓힌다.
+ * Blender z-up → three y-up: (x, y, z) → (x, z, −y).
  */
 const FRAME_HEIGHT = 2.02; // m, 바닥 −1cm ~ 2.01m
 const FRAME_WIDTH = 1.95; // m
 const FRAME_CENTER_Y = 0.995;
+
+/** 회전해도 손끝이 잘리거나 배율이 변하지 않도록 수평 회전 반경을 쓴다. */
+function frameWidth(positions: Float32Array) {
+  let radiusSquared = 0;
+  for (let i = 0; i < positions.length; i += 3) {
+    const x = positions[i]!,
+      z = positions[i + 2]!;
+    radiusSquared = Math.max(radiusSquared, x * x + z * z);
+  }
+  return Math.max(FRAME_WIDTH, 2 * Math.sqrt(radiusSquared) + 0.04);
+}
 
 export type ShapeBodyView = {
   update(controls: BlenderControls, preset?: string): void;
@@ -67,12 +78,13 @@ export function mountShapeBody(
   let frame = 0;
   let computeMs = 0;
   let hasBody = false;
+  let span = FRAME_WIDTH;
   const draw = () => {
     if (!renderer || !hasBody) return;
     const width = Math.max(1, canvas.clientWidth),
       height = Math.max(1, canvas.clientHeight);
     const aspect = width / height;
-    const half = Math.max(FRAME_HEIGHT / 2, FRAME_WIDTH / 2 / aspect);
+    const half = Math.max(FRAME_HEIGHT / 2, span / 2 / aspect);
     camera.top = half;
     camera.bottom = -half;
     camera.left = -half * aspect;
@@ -94,6 +106,7 @@ export function mountShapeBody(
       positions[i * 3 + 1] = blender[i * 3 + 2]!;
       positions[i * 3 + 2] = -blender[i * 3 + 1]!;
     }
+    span = frameWidth(positions);
     attribute.needsUpdate = true;
     geometry.computeVertexNormals();
     computeMs = performance.now() - t;
@@ -160,7 +173,7 @@ export function snapshotShapeBody(
   scene.background = new THREE.Color(PREVIEW_BACKGROUND);
   scene.add(mesh);
   const aspect = width / height;
-  const half = Math.max(FRAME_HEIGHT / 2, FRAME_WIDTH / 2 / aspect);
+  const half = Math.max(FRAME_HEIGHT / 2, frameWidth(positions) / 2 / aspect);
   const camera = new THREE.OrthographicCamera(-half * aspect, half * aspect, half, -half, 0.01, 20);
   camera.position.set(0, FRAME_CENTER_Y, 5);
   camera.lookAt(0, FRAME_CENTER_Y, 0);
