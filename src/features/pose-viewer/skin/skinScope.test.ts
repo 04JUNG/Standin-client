@@ -11,9 +11,10 @@ import {
 } from "./skinScope";
 
 describe("skin output-scope rule", () => {
-  it("allows skins only on full meshes, like the BFF", () => {
-    expect(skinSupportsScope("full")).toBe(true);
-    for (const scope of ["half", "bust", "shoulder_head", "head"] as const)
+  it("allows skins on full, half and bust meshes", () => {
+    for (const scope of ["full", "half", "bust"] as const)
+      expect(skinSupportsScope(scope)).toBe(true);
+    for (const scope of ["shoulder_head", "head"] as const)
       expect(skinSupportsScope(scope)).toBe(false);
   });
 

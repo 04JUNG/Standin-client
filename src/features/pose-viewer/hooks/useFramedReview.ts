@@ -7,7 +7,6 @@ import { selectedSkin } from "../skin/skin";
 import {
   isSkinFailure,
   permanentSkinFailure,
-  SKIN_SCOPE_NOTE,
   skinFailureScope,
   skinScopeError,
   skinSupportsScope,
@@ -66,7 +65,7 @@ function reviewRecovery(error: unknown) {
   return {
     ...recovery,
     message: scope
-      ? `${SKIN_SCOPE_NOTE} 이 포즈는 ${SCOPE_LABELS[scope]} 범위예요. 기본 스킨으로 바꾸면 저장할 수 있어요.`
+      ? `${SCOPE_LABELS[scope]} 범위에서 선택한 스킨을 쓸 수 없어요. 기본 스킨으로 바꾸면 저장할 수 있어요.`
       : recovery.message,
     retryUseless: permanentSkinFailure(error),
   };
